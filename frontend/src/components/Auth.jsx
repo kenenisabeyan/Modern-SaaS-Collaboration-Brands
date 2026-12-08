@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Mail, Lock, ArrowRight, Video, Loader2, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Video, Loader2, ShieldCheck } from 'lucide-react';
 import api, { API_BASE_URL } from '../services/api';
 
 export default function Auth({ onNavigate }) {

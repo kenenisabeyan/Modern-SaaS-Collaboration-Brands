@@ -3,9 +3,9 @@ import api from '../services/api.js';
 import { roomIdFromPathname } from '../routeUtils.js';
 import HeroVideos from './HeroVideos.jsx';
 import { 
-  Video, Users, Loader2, Sparkles, Zap, Shield, Clock, Monitor, 
-  Link, CheckCircle, Star, MessageSquare, GraduationCap, 
-  BookOpen, Heart, ArrowRight, X, Briefcase, Globe
+  Video, Users, Loader2, Sparkles, Shield, Monitor, 
+  CheckCircle, Star, MessageSquare, GraduationCap, 
+  ArrowRight, X, Briefcase, Globe
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { scrollSection, scrollStagger, scrollItem, viewportConfig } from '../utils/animations.js';
@@ -137,13 +137,6 @@ export default function Dashboard({ onNavigate, onJoinRoom, notify }) {
       showError('Network error. Please try again.');
     } finally {
       setIsJoining(false);
-    }
-  };
-
-  const scrollToSection = (id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 

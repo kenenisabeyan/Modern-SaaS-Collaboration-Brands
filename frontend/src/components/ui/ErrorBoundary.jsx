@@ -23,7 +23,9 @@ export default class ErrorBoundary extends React.Component {
     try {
       localStorage.clear();
       sessionStorage.clear();
-    } catch {}
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
     window.location.href = '/';
   };
 

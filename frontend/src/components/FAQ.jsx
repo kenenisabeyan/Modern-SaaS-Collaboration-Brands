@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Video, Shield, DollarSign, Users, Wrench, Search, 
-  ChevronDown, MessageCircle, Mail, HelpCircle, ArrowRight
+  ChevronDown, ArrowRight
 } from 'lucide-react';
 
 const fadeIn = {

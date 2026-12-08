@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { scrollSection, scrollStagger, scrollItem, viewportConfig } from '../utils/animations.js';
 import { 
-  Video, Shield, Zap, Globe, Users, Target, 
-  Cpu, Award, Sparkles, Heart, Lock, ArrowRight, 
-  CheckCircle, Clock, Layers, MessageSquare, Monitor,
+  Shield, Zap, Globe, Users, 
+  Cpu, Lock, ArrowRight, 
+  CheckCircle, Clock, Monitor,
   GraduationCap, Briefcase
 } from 'lucide-react';
 
