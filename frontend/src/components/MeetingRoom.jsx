@@ -1201,6 +1201,26 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
           </button>
         </div>
 
+        {/* Live Reaction Stream */}
+        {activeReactions.length > 0 && (
+          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 pointer-events-none">
+            <AnimatePresence>
+              {activeReactions.map((item) => (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, y: 12, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -12, scale: 0.9 }}
+                  className="bg-white/95 backdrop-blur-md text-[#1E2761] px-3.5 py-1.5 rounded-full shadow-lg text-xs font-bold flex items-center space-x-2"
+                >
+                  <span className="text-base">{item.reaction}</span>
+                  <span>{item.username}</span>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+
         {/* Center: Media Control Dock */}
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-1rem)]">
           <div className="bg-[#1E2761] text-white px-3.5 sm:px-6 py-2.5 sm:py-3.5 rounded-full flex items-center space-x-2.5 sm:space-x-3.5 shadow-xl shadow-[#1E2761]/25 border border-[#151A44]">
@@ -1246,26 +1266,6 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
             >
               <MonitorUp size={19} />
             </button>
-
-            {/* Live Reaction Stream */}
-            {activeReactions.length > 0 && (
-              <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 pointer-events-none">
-                <AnimatePresence>
-                  {activeReactions.map((item) => (
-                    <motion.div
-                      key={item.id}
-                      initial={{ opacity: 0, y: 12, scale: 0.9 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -12, scale: 0.9 }}
-                      className="bg-white/95 backdrop-blur-md text-[#1E2761] px-3.5 py-1.5 rounded-full shadow-lg text-xs font-bold flex items-center space-x-2"
-                    >
-                      <span className="text-base">{item.reaction}</span>
-                      <span>{item.username}</span>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-            )}
 
             {/* Raise Hand */}
             <button 

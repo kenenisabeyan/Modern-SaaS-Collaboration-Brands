@@ -240,14 +240,14 @@ export default function UserDashboard({ onJoinRoom, notify }) {
     return raw.split('?')[0].replace(/[^a-zA-Z0-9-]/g, '').toLowerCase();
   };
 
-  const handleCreateRoom = async (specificRoomId = null) => {
+  const handleCreateRoom = async (specificRoomId = null, roomTitle = null) => {
     if (createInFlightRef.current) return;
     createInFlightRef.current = true;
     setIsCreating(true);
 
     try {
       const token = localStorage.getItem('token');
-      const response = await api.createRoom(token, specificRoomId);
+      const response = await api.createRoom(token, specificRoomId, roomTitle);
       
       if (!response.success || !response.data?.roomId) {
         notify?.('error', response.message || 'Failed to create room.');
@@ -361,14 +361,20 @@ export default function UserDashboard({ onJoinRoom, notify }) {
 
   const handleCreateCustomRoom = (e) => {
     e.preventDefault();
-    const clean = customRoomName.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
-    if (!clean) {
-      notify?.('error', 'Please enter a valid room name or code.');
+    const rawTitle = customRoomName.trim();
+    const clean = rawTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 50);
+    if (clean.length < 3) {
+      notify?.('error', 'Room name must be at least 3 letters or numbers.');
       return;
     }
     setShowCustomRoomModal(false);
     setCustomRoomName('');
-    handleCreateRoom(clean);
+    handleCreateRoom(clean, rawTitle.slice(0, 100));
   };
 
   return (
