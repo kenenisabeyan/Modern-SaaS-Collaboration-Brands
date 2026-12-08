@@ -2,20 +2,21 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { scrollSection } from '../utils/animations.js';
 import { 
-  Settings, Bell, Lock, Video, Shield, Key, Loader2, 
-  CheckCircle2, AlertCircle, ArrowLeft, Mic, MicOff, VideoOff, 
-  Volume2, Sliders, Check
+  Settings, Bell, Lock, Video, Key, Loader2, 
+  CheckCircle2, AlertCircle, ArrowLeft, Volume2
 } from 'lucide-react';
 import api from '../services/api.js';
 
-export default function UserSettings({ onNavigate }) {
+export default function UserSettings({ onNavigate, notify }) {
   const [activeTab, setActiveTab] = useState('general');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState(null);
-  const [isLight, setIsLight] = useState(false);
+  const [isLight, setIsLight] = useState(
+    () => localStorage.getItem('theme') === 'light' || document.documentElement.classList.contains('light')
+  );
 
   // Settings State persisted in localStorage
   const [hardwareAcc, setHardwareAcc] = useState(() => {
@@ -59,12 +60,8 @@ export default function UserSettings({ onNavigate }) {
   });
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light' || document.documentElement.classList.contains('light')) {
-      setIsLight(true);
-      document.documentElement.classList.add('light');
-    }
-  }, []);
+    document.documentElement.classList.toggle('light', isLight);
+  }, [isLight]);
 
   useEffect(() => {
     localStorage.setItem('hardwareAcc', JSON.stringify(hardwareAcc));
@@ -127,13 +124,14 @@ export default function UserSettings({ onNavigate }) {
       const res = await api.changePassword(token, currentPassword, newPassword);
       if (res.success) {
         setMessage({ type: 'success', text: 'Password updated successfully!' });
+        notify?.('success', 'Password updated successfully!');
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
       } else {
         setMessage({ type: 'error', text: res.message || 'Failed to update password.' });
       }
-    } catch (error) {
+    } catch {
       setMessage({ type: 'error', text: 'An error occurred. Please try again.' });
     } finally {
       setIsLoading(false);

@@ -4,9 +4,7 @@ import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import MeetingRoom from './components/MeetingRoom';
 import Features from './components/Features';
-import HowItWorks from './components/HowItWorks';
 import Pricing from './components/Pricing';
-import FAQ from './components/FAQ';
 import { roomIdFromPathname } from './routeUtils.js';
 import { AnimatePresence } from 'framer-motion';
 import PageTransition from './components/ui/PageTransition';
@@ -68,18 +66,24 @@ function App() {
   const toastTimerRef = useRef(null);
   const { currentView, currentRoomId } = routeState;
   
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
-    setIsAuthenticated(!!localStorage.getItem('token'));
     window.scrollTo(0, 0);
-  }, [currentView]); // Re-check on view changes and scroll to top
+  }, [currentView]);
+
+  useEffect(() => {
+    const syncAuth = () => setIsAuthenticated(Boolean(localStorage.getItem('token')));
+    window.addEventListener('storage', syncAuth);
+    return () => window.removeEventListener('storage', syncAuth);
+  }, []);
 
   const handleAuthAction = () => {
     if (isAuthenticated) {
       localStorage.removeItem('token');
       localStorage.removeItem('username');
       setIsAuthenticated(false);
+      window.dispatchEvent(new CustomEvent('covideo-user-updated', { detail: { username: null } }));
       notify('success', 'Logged out successfully');
       setCurrentView('dashboard');
     } else {
@@ -114,6 +118,9 @@ function App() {
 
   const handleAuthSuccess = (targetView) => {
     setIsAuthenticated(true);
+    window.dispatchEvent(
+      new CustomEvent('covideo-user-updated', { detail: { username: localStorage.getItem('username') } })
+    );
     const roomId = roomIdFromPathname(window.location.pathname) || currentRoomId;
     if (roomId) {
       setRouteState({ currentRoomId: roomId, currentView: 'meeting' });
@@ -176,17 +183,17 @@ function App() {
           )}
 
           {currentView === 'profile' && isAuthenticated && (
-            <UserProfile onNavigate={setCurrentView} />
+            <UserProfile onNavigate={setCurrentView} notify={notify} />
           )}
 
           {currentView === 'settings' && isAuthenticated && (
-            <UserSettings onNavigate={setCurrentView} />
+            <UserSettings onNavigate={setCurrentView} notify={notify} />
           )}
           
           {currentView === 'about' && <About onNavigate={setCurrentView} />}
           {currentView === 'features' && <Features onNavigate={setCurrentView} />}
           {currentView === 'how-it-works' && <Features onNavigate={setCurrentView} initialSection="how-it-works" />}
-          {currentView === 'pricing' && <Pricing onNavigate={setCurrentView} />}
+          {currentView === 'pricing' && <Pricing onNavigate={setCurrentView} notify={notify} />}
           {currentView === 'faq' && <Pricing onNavigate={setCurrentView} initialSection="faq" />}
           {currentView === 'contact' && <Pricing onNavigate={setCurrentView} initialSection="contact-solutions" />}
           {currentView === 'meeting' && <MeetingRoom onLeave={leaveRoom} roomId={currentRoomId} notify={notify} />}

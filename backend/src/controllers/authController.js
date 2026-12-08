@@ -5,6 +5,13 @@ import { Op } from 'sequelize';
 
 const { User } = models;
 
+const formatPlanName = (plan) => {
+  const lower = String(plan || 'free').trim().toLowerCase();
+  if (lower === 'pro') return 'Pro';
+  if (lower === 'enterprise') return 'Enterprise';
+  return 'Free';
+};
+
 export const register = async (req, res, next) => {
   try {
     const { username, email, password } = req.body;
@@ -40,6 +47,7 @@ export const register = async (req, res, next) => {
         id: user.id,
         username: user.username,
         email: user.email,
+        plan: formatPlanName(user.plan),
         createdAt: user.createdAt,
         token,
       },
@@ -85,6 +93,7 @@ export const login = async (req, res, next) => {
           id: user.id,
           username: user.username,
           email: user.email,
+          plan: formatPlanName(user.plan),
         },
       },
     });
@@ -101,7 +110,78 @@ export const getMe = async (req, res, next) => {
         id: req.user.id,
         username: req.user.username,
         email: req.user.email,
+        plan: formatPlanName(req.user.plan),
+        avatar: req.user.avatar || null,
         createdAt: req.user.createdAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateProfile = async (req, res, next) => {
+  try {
+    const username = req.body.username.trim();
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (username !== user.username) {
+      const conflict = await User.findOne({
+        where: {
+          username,
+          id: { [Op.ne]: user.id },
+        },
+      });
+      if (conflict) {
+        return res.status(409).json({
+          success: false,
+          message: 'That username is already in use.',
+        });
+      }
+      user.username = username;
+      await user.save();
+    }
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        plan: formatPlanName(user.plan),
+        avatar: user.avatar || null,
+        createdAt: user.createdAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const upgradePlan = async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const nextPlan = formatPlanName(req.body.plan);
+    user.plan = nextPlan;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: `Switched to ${nextPlan} plan`,
+      data: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        plan: nextPlan,
+        createdAt: user.createdAt,
       },
     });
   } catch (error) {

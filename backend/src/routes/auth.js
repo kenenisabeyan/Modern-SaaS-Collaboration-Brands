@@ -3,9 +3,9 @@ import passport from '../config/passport.js';
 import jwt from 'jsonwebtoken';
 import config from '../config/config.js';
 import { getPublicAppOrigin } from '../utils/publicUrl.js';
-import { register, login, getMe, changePassword } from '../controllers/authController.js';
+import { register, login, getMe, changePassword, updateProfile, upgradePlan } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
-import { validate, registerSchema, loginSchema } from '../middleware/validation.js';
+import { validate, registerSchema, loginSchema, updateProfileSchema, upgradePlanSchema } from '../middleware/validation.js';
 
 const router = express.Router();
 
@@ -14,6 +14,8 @@ const ROOM_PATH = /^\/(?:room|meeting)\/[a-zA-Z0-9\-]+\/?$/;
 router.post('/register', validate(registerSchema), register);
 router.post('/login', validate(loginSchema), login);
 router.get('/me', authenticate, getMe);
+router.patch('/me', authenticate, validate(updateProfileSchema), updateProfile);
+router.patch('/plan', authenticate, validate(upgradePlanSchema), upgradePlan);
 router.post('/change-password', authenticate, changePassword);
 
 // Google OAuth — store invite path so callback can return to /room/:id instead of /

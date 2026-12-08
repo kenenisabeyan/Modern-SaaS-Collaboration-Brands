@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../socket.js';
-import { Mic, MicOff, Video, VideoOff, PhoneOff, MessageSquare, Send, User, Users, X, Copy, Check, MonitorUp, ShieldBan, Hand } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, PhoneOff, MessageSquare, Send, Users, X, Copy, Check, MonitorUp, ShieldBan, Hand, Smile } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { readMeetingPreferences, playJoinChime, playChatChime } from '../utils/preferences.js';
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -54,11 +55,14 @@ function normalizeParticipants(list, selfSocketId) {
 }
 
 export default function MeetingRoom({ onLeave, roomId, notify }) {
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOff, setIsVideoOff] = useState(false);
+  const [prefs] = useState(readMeetingPreferences);
+  const [isMuted, setIsMuted] = useState(prefs.muteMicDefault);
+  const [isVideoOff, setIsVideoOff] = useState(prefs.muteCamDefault);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isHandRaised, setIsHandRaised] = useState(false);
+  const [isReactionsOpen, setIsReactionsOpen] = useState(false);
+  const [activeReactions, setActiveReactions] = useState([]);
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
   const [currentTime, setCurrentTime] = useState('');
@@ -83,6 +87,18 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   const messagesEndRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const acquireMediaRef = useRef(null);
+  const participantsRef = useRef([]);
+  const prefsRef = useRef(prefs);
+  const reactionTimersRef = useRef([]);
+  const hotkeyActionsRef = useRef({});
+
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
+
+  useEffect(() => {
+    prefsRef.current = prefs;
+  }, [prefs]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -224,26 +240,26 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
         const videoDevices = devices.filter((device) => device.kind === 'videoinput');
         const audioDevices = devices.filter((device) => device.kind === 'audioinput');
 
-        const constraintSets = [
-          {
-            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        const hdPreset = {
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        };
+        const sdPreset = {
+          video: {
+            ...(videoDevices[0]?.deviceId ? { deviceId: { exact: videoDevices[0].deviceId } } : {}),
+            width: { ideal: 640 },
+            height: { ideal: 480 },
           },
-          {
-            video: {
-              ...(videoDevices[0]?.deviceId ? { deviceId: { exact: videoDevices[0].deviceId } } : {}),
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-            },
-            audio: {
-              ...(audioDevices[0]?.deviceId ? { deviceId: { exact: audioDevices[0].deviceId } } : {}),
-              echoCancellation: true,
-              noiseSuppression: true,
-            },
+          audio: {
+            ...(audioDevices[0]?.deviceId ? { deviceId: { exact: audioDevices[0].deviceId } } : {}),
+            echoCancellation: true,
+            noiseSuppression: true,
           },
-          { video: true, audio: true },
-          { video: true, audio: false },
-        ];
+        };
+
+        const constraintSets = prefsRef.current.hdVideo
+          ? [hdPreset, sdPreset, { video: true, audio: true }, { video: true, audio: false }]
+          : [sdPreset, { video: true, audio: true }, { video: true, audio: false }];
 
         let stream = null;
         let lastMediaErr = null;
@@ -266,9 +282,37 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
         }
 
         mediaStreamRef.current = stream;
+
+        const audioTracks = stream.getAudioTracks();
+        const videoTracks = stream.getVideoTracks();
+        const shouldMuteMic = prefsRef.current.muteMicDefault;
+        const shouldMuteCam = prefsRef.current.muteCamDefault;
+
+        if (shouldMuteMic) {
+          audioTracks.forEach((track) => {
+            track.enabled = false;
+          });
+        }
+        if (shouldMuteCam) {
+          videoTracks.forEach((track) => {
+            track.enabled = false;
+          });
+        }
+
+        const audioMutedState = audioTracks.length === 0 || !audioTracks[0].enabled;
+        const videoOffState = videoTracks.length === 0 || !videoTracks[0].enabled;
+
         setLocalStream(stream);
-        setIsVideoOff(stream.getVideoTracks().length === 0 || !stream.getVideoTracks()[0].enabled);
-        setIsMuted(stream.getAudioTracks().length === 0 || !stream.getAudioTracks()[0].enabled);
+        setIsVideoOff(videoOffState);
+        setIsMuted(audioMutedState);
+
+        if (audioMutedState) {
+          socket.emit('toggle-audio', { roomId, enabled: false });
+        }
+        if (videoOffState) {
+          socket.emit('toggle-video', { roomId, enabled: false });
+        }
+
         addLocalTracksToAllPeers(stream);
         return stream;
       } catch (err) {
@@ -431,6 +475,10 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     const onUserJoined = (data) => {
       if (!data?.socketId || data.socketId === socket.id) return;
 
+      if (prefsRef.current.soundJoin) {
+        playJoinChime();
+      }
+
       setParticipants((prev) => {
         if (prev.some((participant) => participant.socketId === data.socketId)) return prev;
         return [
@@ -479,7 +527,7 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
         )
       );
       if (handRaised) {
-        const p = participants.find((p) => p.socketId === socketId);
+        const p = participantsRef.current.find((item) => item.socketId === socketId);
         if (p) {
           notify?.('info', `${p.username} raised their hand.`);
         }
@@ -487,11 +535,15 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     };
 
     const onChatMessage = (data) => {
+      const isOwn = data.socketId === socket.id;
+      if (!isOwn && prefsRef.current.chatSounds) {
+        playChatChime();
+      }
       setMessages((prev) => [
         ...prev,
         {
           ...data,
-          isOwn: data.socketId === socket.id,
+          isOwn,
         },
       ]);
     };
@@ -505,11 +557,26 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
 
     const onForceMute = () => {
       if (mediaStreamRef.current) {
-        mediaStreamRef.current.getAudioTracks().forEach((track) => track.enabled = false);
+        mediaStreamRef.current.getAudioTracks().forEach((track) => {
+          track.enabled = false;
+        });
         setIsMuted(true);
         getSocket().emit('toggle-audio', { roomId, enabled: false });
         notify?.('error', 'You have been muted by the host.');
       }
+    };
+
+    const onRoomReaction = (data) => {
+      if (!data?.reaction) return;
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setActiveReactions((prev) => [
+        ...prev.slice(-4),
+        { id, reaction: data.reaction, username: data.username || 'Participant' },
+      ]);
+      const timer = setTimeout(() => {
+        setActiveReactions((prev) => prev.filter((item) => item.id !== id));
+      }, 2800);
+      reactionTimersRef.current.push(timer);
     };
 
     socket.on('connect', requestJoin);
@@ -523,6 +590,8 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     socket.on('user-audio-toggled', onUserAudioToggled);
     socket.on('user-video-toggled', onUserVideoToggled);
     socket.on('user-hand-toggled', onUserHandToggled);
+    socket.on('force-mute', onForceMute);
+    socket.on('room-reaction', onRoomReaction);
     socket.on('room-joined', onRoomJoined);
     socket.on('waiting-for-host', onWaitingForHost);
     socket.on('join-denied', onJoinDenied);
@@ -549,6 +618,8 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       socket.off('user-audio-toggled', onUserAudioToggled);
       socket.off('user-video-toggled', onUserVideoToggled);
       socket.off('user-hand-toggled', onUserHandToggled);
+      socket.off('force-mute', onForceMute);
+      socket.off('room-reaction', onRoomReaction);
       socket.off('room-joined', onRoomJoined);
       socket.off('waiting-for-host', onWaitingForHost);
       socket.off('join-denied', onJoinDenied);
@@ -558,12 +629,15 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       socket.off('room-error', onRoomError);
       socket.off('admission-error', onRoomError);
 
+      reactionTimersRef.current.forEach((timer) => clearTimeout(timer));
+      reactionTimersRef.current = [];
       stopLocalMedia();
       closeAllPeers();
       setParticipants([]);
       setWaitingUsers([]);
       setRemoteStreams({});
       setMessages([]);
+      setActiveReactions([]);
       acquireMediaRef.current = null;
     };
   }, [roomId, notify]);
@@ -702,24 +776,38 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     notify?.('success', 'Muted all guests.');
   };
 
+  const handleSendReaction = (reaction) => {
+    getSocket().emit('room-reaction', { roomId, reaction });
+    setIsReactionsOpen(false);
+  };
+
+  useEffect(() => {
+    hotkeyActionsRef.current = {
+      toggleMute,
+      toggleVideo,
+      toggleHand,
+      toggleChat: () => setIsChatOpen((prev) => !prev),
+    };
+  });
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
       const key = e.key.toLowerCase();
       if (key === 'm') {
-        toggleMute();
+        hotkeyActionsRef.current.toggleMute?.();
       } else if (key === 'v') {
-        toggleVideo();
+        hotkeyActionsRef.current.toggleVideo?.();
       } else if (key === 'h') {
-        toggleHand();
+        hotkeyActionsRef.current.toggleHand?.();
       } else if (key === 'c') {
-        setIsChatOpen((prev) => !prev);
+        hotkeyActionsRef.current.toggleChat?.();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMuted, isVideoOff, isHandRaised, localStream]);
+  }, []);
 
   const handleKickUser = (socketId) => {
     getSocket().emit('kick-user', { roomId, targetSocketId: socketId });
@@ -981,7 +1069,7 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
                     muted
                     playsInline
                     className={`w-full h-full object-cover ${isVideoOff ? 'opacity-0 absolute inset-0 pointer-events-none' : ''}`}
-                    style={{ transform: 'scaleX(-1)' }}
+                    style={{ transform: prefs.mirrorVideo && !isScreenSharing ? 'scaleX(-1)' : 'none' }}
                     onError={() => setMediaError('Camera stream interrupted.')}
                   />
                   {isVideoOff && (
@@ -1159,6 +1247,26 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
               <MonitorUp size={19} />
             </button>
 
+            {/* Live Reaction Stream */}
+            {activeReactions.length > 0 && (
+              <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 pointer-events-none">
+                <AnimatePresence>
+                  {activeReactions.map((item) => (
+                    <motion.div
+                      key={item.id}
+                      initial={{ opacity: 0, y: 12, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12, scale: 0.9 }}
+                      className="bg-white/95 backdrop-blur-md text-[#1E2761] px-3.5 py-1.5 rounded-full shadow-lg text-xs font-bold flex items-center space-x-2"
+                    >
+                      <span className="text-base">{item.reaction}</span>
+                      <span>{item.username}</span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+
             {/* Raise Hand */}
             <button 
               type="button" 
@@ -1172,6 +1280,44 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
             >
               <Hand size={19} className={isHandRaised ? 'fill-current' : ''} />
             </button>
+
+            {/* Quick Live Reactions */}
+            <div className="relative">
+              <AnimatePresence>
+                {isReactionsOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                    className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-white rounded-full px-3 py-2 shadow-xl flex items-center space-x-1.5 z-40"
+                  >
+                    {['👍', '👏', '❤️', '🔥', '🎉'].map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => handleSendReaction(emoji)}
+                        className="w-9 h-9 rounded-full hover:bg-[#F5F7FA] flex items-center justify-center text-lg transition-transform hover:scale-125 cursor-pointer"
+                        title={`React with ${emoji}`}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => setIsReactionsOpen((prev) => !prev)}
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                  isReactionsOpen
+                    ? 'bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/30'
+                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
+                }`}
+                title="Send reaction"
+              >
+                <Smile size={19} />
+              </button>
+            </div>
 
             {/* End Call / Leave - Solid Electric Coral #FF5A36 */}
             <button 

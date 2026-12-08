@@ -1,36 +1,43 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { scrollSection, scrollStagger, scrollItem } from '../utils/animations.js';
-import { User, Mail, Calendar, ShieldCheck, Edit3, ArrowLeft, Check, Sparkles, Video, Clock } from 'lucide-react';
+import { scrollSection } from '../utils/animations.js';
+import { User, Calendar, ShieldCheck, Edit3, ArrowLeft, Check, Loader2 } from 'lucide-react';
 import api from '../services/api.js';
 
-export default function UserProfile({ onNavigate }) {
-  const [username, setUsername] = useState(() => localStorage.getItem('username') || 'User');
-  const [email, setEmail] = useState('');
+function readCachedProfile() {
+  const fallbackUsername = localStorage.getItem('username') || 'User';
+  const rawUser = localStorage.getItem('user');
+  if (!rawUser) {
+    return { username: fallbackUsername, email: '', createdAt: null, plan: 'Free' };
+  }
+  try {
+    const parsed = JSON.parse(rawUser);
+    return {
+      username: parsed.username || fallbackUsername,
+      email: parsed.email || '',
+      createdAt: parsed.createdAt || null,
+      plan: parsed.plan || 'Free',
+    };
+  } catch {
+    return { username: fallbackUsername, email: '', createdAt: null, plan: 'Free' };
+  }
+}
+
+export default function UserProfile({ onNavigate, notify }) {
+  const [cached] = useState(readCachedProfile);
+  const [username, setUsername] = useState(cached.username);
+  const [email, setEmail] = useState(cached.email);
   const [bio, setBio] = useState(() => localStorage.getItem('user_bio') || 'Passionate about real-time collaboration and online masterclasses.');
-  const [createdAt, setCreatedAt] = useState(null);
+  const [createdAt, setCreatedAt] = useState(cached.createdAt);
+  const [plan, setPlan] = useState(cached.plan);
   const [roomCount, setRoomCount] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
-  const [editUsername, setEditUsername] = useState(username);
+  const [editUsername, setEditUsername] = useState(cached.username);
   const [editBio, setEditBio] = useState(bio);
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const rawUser = localStorage.getItem('user');
-    if (rawUser) {
-      try {
-        const parsed = JSON.parse(rawUser);
-        if (parsed.email) setEmail(parsed.email);
-        if (parsed.username) {
-          setUsername(parsed.username);
-          setEditUsername(parsed.username);
-        }
-        if (parsed.createdAt) setCreatedAt(parsed.createdAt);
-      } catch (e) {
-        console.error('Failed to parse user cache:', e);
-      }
-    }
-
     const token = localStorage.getItem('token');
     if (token) {
       api.getMe(token).then((res) => {
@@ -41,6 +48,7 @@ export default function UserProfile({ onNavigate }) {
             setEditUsername(res.data.username);
             localStorage.setItem('username', res.data.username);
           }
+          if (res.data.plan) setPlan(res.data.plan);
           if (res.data.createdAt) setCreatedAt(res.data.createdAt);
         }
       }).catch(console.error);
@@ -53,17 +61,52 @@ export default function UserProfile({ onNavigate }) {
     }
   }, []);
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     const trimmed = editUsername.trim();
-    if (!trimmed) return;
-    setUsername(trimmed);
-    setBio(editBio);
-    localStorage.setItem('username', trimmed);
-    localStorage.setItem('user_bio', editBio);
-    setIsEditing(false);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    if (trimmed.length < 3) {
+      notify?.('error', 'Username must be at least 3 characters long.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (token && trimmed !== username) {
+        const res = await api.updateProfile(token, trimmed);
+        if (!res.success) {
+          notify?.('error', res.message || 'Failed to update profile.');
+          return;
+        }
+        if (res.data?.username) {
+          localStorage.setItem('username', res.data.username);
+          const rawUser = localStorage.getItem('user');
+          if (rawUser) {
+            try {
+              const parsed = JSON.parse(rawUser);
+              localStorage.setItem('user', JSON.stringify({ ...parsed, username: res.data.username }));
+            } catch {
+              // ignore cache update error
+            }
+          }
+        }
+      } else {
+        localStorage.setItem('username', trimmed);
+      }
+
+      setUsername(trimmed);
+      setBio(editBio);
+      localStorage.setItem('user_bio', editBio);
+      window.dispatchEvent(new CustomEvent('covideo-user-updated', { detail: { username: trimmed } }));
+      setIsEditing(false);
+      setIsSaved(true);
+      notify?.('success', 'Profile updated successfully!');
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch {
+      notify?.('error', 'Could not save profile. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -135,7 +178,7 @@ export default function UserProfile({ onNavigate }) {
                 <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Rooms Created</p>
               </div>
               <div className="p-3 rounded-2xl bg-[#F5F7FA] shadow-none border-none">
-                <p className="text-2xl font-extrabold text-[#FF5A36]">Pro</p>
+                <p className="text-2xl font-extrabold text-[#FF5A36] capitalize">{plan}</p>
                 <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Tier Plan</p>
               </div>
             </div>
@@ -206,9 +249,11 @@ export default function UserProfile({ onNavigate }) {
                   </button>
                   <button 
                     type="submit"
-                    className="px-6 py-2.5 rounded-xl font-semibold bg-[#FF5A36] hover:bg-[#E04826] text-white text-sm shadow-none transition-all cursor-pointer border-none"
+                    disabled={isSaving}
+                    className="px-6 py-2.5 rounded-xl font-semibold bg-[#FF5A36] hover:bg-[#E04826] text-white text-sm shadow-none transition-all cursor-pointer border-none inline-flex items-center gap-2 disabled:opacity-70"
                   >
-                    Save Changes
+                    {isSaving && <Loader2 size={14} className="animate-spin" />}
+                    <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
                   </button>
                 </div>
               </form>

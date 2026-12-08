@@ -62,7 +62,22 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
   const searchInputRef = useRef(null);
   const headerRef = useRef(null);
 
-  const username = localStorage.getItem('username') || (isAuthenticated ? 'Host Administrator' : 'Administration');
+  const [cachedUsername, setCachedUsername] = useState(() => localStorage.getItem('username'));
+
+  useEffect(() => {
+    const syncUser = (e) => {
+      setCachedUsername(e?.detail?.username ?? localStorage.getItem('username'));
+    };
+    window.addEventListener('covideo-user-updated', syncUser);
+    window.addEventListener('storage', syncUser);
+    return () => {
+      window.removeEventListener('covideo-user-updated', syncUser);
+      window.removeEventListener('storage', syncUser);
+    };
+  }, []);
+
+  const username = isAuthenticated ? (cachedUsername || 'Host Administrator') : 'Administration';
+
   const userInitial = (username || 'A').charAt(0).toUpperCase();
 
   const unreadCount = notifications.filter(n => n.unread).length;
@@ -72,9 +87,9 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
     {
       category: 'Meeting Actions',
       items: [
-        { label: 'Start Instant Meeting', icon: Video, action: () => handleNavClick('dashboard') },
+        { label: 'Start Instant Meeting', icon: Video, action: () => handleNavClick(isAuthenticated ? 'user-dashboard' : 'dashboard') },
         { label: 'Join Room with Invite Code', icon: LinkIcon, action: () => {
-          handleNavClick('dashboard');
+          handleNavClick(isAuthenticated ? 'user-dashboard' : 'dashboard');
           setTimeout(() => document.getElementById('room-join-input')?.focus(), 250);
         }},
         { label: 'Hardware Cam & Mic Check', icon: Camera, action: () => handleNavClick('user-dashboard') }

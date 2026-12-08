@@ -1,21 +1,22 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { scrollSection, scrollStagger, scrollItem, viewportConfig } from '../utils/animations.js';
 import { 
-  Video, VideoOff, Mic, MicOff, Plus, Link as LinkIcon, Calendar, Clock, 
-  Loader2, ArrowRight, Copy, Check, Trash2, X, Sparkles, Camera, Play, Search,
-  Volume2, ShieldCheck, Zap, Activity, Radio
+  Video, VideoOff, Mic, MicOff, Plus, Clock, 
+  Loader2, Copy, Check, Trash2, X, Sparkles, Camera, Play, Search,
+  Volume2, ShieldCheck, Zap, Activity
 } from 'lucide-react';
 import api from '../services/api.js';
 import { roomIdFromPathname } from '../routeUtils.js';
+import { readMeetingPreferences } from '../utils/preferences.js';
 
-export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
+export default function UserDashboard({ onJoinRoom, notify }) {
   const [myRooms, setMyRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [joinId, setJoinId] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
-  const [username, setUsername] = useState('User');
+  const [username, setUsername] = useState(() => localStorage.getItem('username') || 'User');
   const [deleteModalRoomId, setDeleteModalRoomId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -32,10 +33,16 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
   const [previewCamActive, setPreviewCamActive] = useState(true);
   const [audioLevel, setAudioLevel] = useState(0);
   const videoPreviewRef = useRef(null);
+  const previewStreamRef = useRef(null);
+  const notifyRef = useRef(notify);
   const createInFlightRef = useRef(false);
   const audioContextRef = useRef(null);
   const analyserRef = useRef(null);
   const animFrameRef = useRef(null);
+
+  useEffect(() => {
+    notifyRef.current = notify;
+  }, [notify]);
 
   const personalRoomId = useMemo(() => {
     const cleanUser = (username || 'user').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -47,7 +54,6 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
   }, [personalRoomId]);
 
   useEffect(() => {
-    setUsername(localStorage.getItem('username') || 'User');
     const loadRooms = async () => {
       setIsLoading(true);
       try {
@@ -57,12 +63,12 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
           if (response.success && response.data) {
             setMyRooms(response.data);
           } else {
-            notify?.('error', response.message || 'Failed to load your meetings history.');
+            notifyRef.current?.('error', response.message || 'Failed to load your meetings history.');
           }
         }
       } catch (error) {
         console.error('Dashboard loadRooms error:', error);
-        notify?.('error', 'Connection error. The backend server might be down.');
+        notifyRef.current?.('error', 'Connection error. The backend server might be down.');
       } finally {
         setIsLoading(false);
       }
@@ -71,8 +77,9 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
     window.scrollTo(0, 0);
 
     return () => {
-      if (previewStream) {
-        previewStream.getTracks().forEach(t => t.stop());
+      if (previewStreamRef.current) {
+        previewStreamRef.current.getTracks().forEach(t => t.stop());
+        previewStreamRef.current = null;
       }
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
@@ -85,9 +92,15 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
     const handleSearch = (e) => {
       setSearchQuery(e.detail || '');
     };
+    const handleUserUpdated = (e) => {
+      const nextName = e.detail?.username || localStorage.getItem('username');
+      if (nextName) setUsername(nextName);
+    };
     window.addEventListener('covideo-search', handleSearch);
+    window.addEventListener('covideo-user-updated', handleUserUpdated);
     return () => {
       window.removeEventListener('covideo-search', handleSearch);
+      window.removeEventListener('covideo-user-updated', handleUserUpdated);
     };
   }, []);
 
@@ -115,14 +128,17 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
 
   const toggleHardwarePreview = async () => {
     if (isPreviewActive) {
-      if (previewStream) {
-        previewStream.getTracks().forEach(t => t.stop());
-        setPreviewStream(null);
+      if (previewStreamRef.current) {
+        previewStreamRef.current.getTracks().forEach(t => t.stop());
+        previewStreamRef.current = null;
       }
+      setPreviewStream(null);
+      setAudioLevel(0);
       setIsPreviewActive(false);
     } else {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        previewStreamRef.current = stream;
         setPreviewStream(stream);
         setIsPreviewActive(true);
         if (videoPreviewRef.current) {
@@ -142,43 +158,41 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
   }, [previewStream, isPreviewActive]);
 
   useEffect(() => {
-    if (previewStream && isPreviewActive && previewMicActive) {
-      const audioTracks = previewStream.getAudioTracks();
-      if (audioTracks.length > 0) {
-        try {
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (AudioContextClass) {
-            const audioCtx = new AudioContextClass();
-            audioContextRef.current = audioCtx;
-            const analyser = audioCtx.createAnalyser();
-            analyser.fftSize = 64;
-            analyserRef.current = analyser;
-            const source = audioCtx.createMediaStreamSource(previewStream);
-            source.connect(analyser);
+    if (!previewStream || !isPreviewActive || !previewMicActive) {
+      return undefined;
+    }
 
-            const dataArray = new Uint8Array(analyser.frequencyBinCount);
-            const updateLevel = () => {
-              analyser.getByteFrequencyData(dataArray);
-              let sum = 0;
-              for (let i = 0; i < dataArray.length; i++) {
-                sum += dataArray[i];
-              }
-              const average = sum / dataArray.length;
-              setAudioLevel(Math.min(100, Math.round((average / 128) * 100)));
-              animFrameRef.current = requestAnimationFrame(updateLevel);
-            };
-            updateLevel();
+    const audioTracks = previewStream.getAudioTracks();
+    if (audioTracks.length === 0) {
+      return undefined;
+    }
+
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        const audioCtx = new AudioContextClass();
+        audioContextRef.current = audioCtx;
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        analyserRef.current = analyser;
+        const source = audioCtx.createMediaStreamSource(previewStream);
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const updateLevel = () => {
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += dataArray[i];
           }
-        } catch (e) {
-          console.warn('Audio metering unavailable:', e);
-        }
+          const average = sum / dataArray.length;
+          setAudioLevel(Math.min(100, Math.round((average / 128) * 100)));
+          animFrameRef.current = requestAnimationFrame(updateLevel);
+        };
+        updateLevel();
       }
-    } else {
-      setAudioLevel(0);
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close().catch(() => {});
-      }
+    } catch (e) {
+      console.warn('Audio metering unavailable:', e);
     }
 
     return () => {
@@ -188,6 +202,8 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
       }
     };
   }, [previewStream, isPreviewActive, previewMicActive]);
+
+  const activeAudioLevel = isPreviewActive && previewMicActive ? audioLevel : 0;
 
   const togglePreviewCam = () => {
     if (previewStream) {
@@ -238,8 +254,16 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
         return;
       }
 
-      notify?.('success', 'Starting your meeting...');
-      onJoinRoom(response.data.roomId);
+      const createdRoomId = response.data.roomId;
+      const { autoCopyLink } = readMeetingPreferences();
+      if (autoCopyLink && navigator.clipboard?.writeText) {
+        const roomUrl = `${window.location.origin}/meeting/${createdRoomId}`;
+        navigator.clipboard.writeText(roomUrl).catch(() => {});
+        notify?.('success', 'Meeting started and invite link copied!');
+      } else {
+        notify?.('success', 'Starting your meeting...');
+      }
+      onJoinRoom(createdRoomId);
     } catch (error) {
       console.error('Dashboard handleCreateRoom error:', error);
       notify?.('error', 'Connection error. Please check your internet or if the server is running.');
@@ -262,7 +286,7 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
       }
       notify?.('success', 'Joining meeting...');
       onJoinRoom(id);
-    } catch (error) {
+    } catch {
       notify?.('error', 'Connection error. Unable to reach the server.');
     } finally {
       setIsJoining(false);
@@ -299,7 +323,7 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
       
       notify?.('success', 'Meeting room deleted.');
       setMyRooms(prev => prev.filter(r => r.roomId !== deleteModalRoomId));
-    } catch (error) {
+    } catch {
       notify?.('error', 'Network error while deleting.');
     } finally {
       setIsDeleting(false);
@@ -405,6 +429,7 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
                 {/* Action 2: Clean Inline Join Input & Button */}
                 <div className="flex-1 flex items-center bg-white focus-within:ring-2 focus-within:ring-[#1E2761]/15 rounded-2xl p-1.5 transition-all shadow-none border-none">
                   <input
+                    id="room-join-input"
                     type="text"
                     value={joinId}
                     onChange={(e) => setJoinId(e.target.value)}
@@ -427,7 +452,13 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="inline-flex items-center space-x-2 text-xs text-slate-500 bg-white rounded-xl px-3 py-1.5 border-none shadow-none">
                   <span className="font-semibold text-slate-400">Your permanent link:</span>
-                  <span className="font-mono font-bold text-[#1E2761]">{personalRoomId}</span>
+                  <button
+                    onClick={() => handleCreateRoom(personalRoomId)}
+                    className="font-mono font-bold text-[#1E2761] hover:text-[#FF5A36] transition-colors cursor-pointer"
+                    title="Launch your personal meeting room"
+                  >
+                    {personalRoomId}
+                  </button>
                   <button
                     onClick={handleCopyPersonalLink}
                     className="text-[#FF5A36] hover:underline font-bold flex items-center space-x-1 cursor-pointer ml-1"
@@ -477,7 +508,7 @@ export default function UserDashboard({ onNavigate, onJoinRoom, notify }) {
                         <Mic size={12} className="text-[#FF5A36]" />
                         <div className="flex items-end space-x-0.5 h-3">
                           {[20, 45, 75, 95, 60, 30].map((h, i) => {
-                            const isBarActive = audioLevel > h * 0.4;
+                            const isBarActive = activeAudioLevel > h * 0.4;
                             return (
                               <div
                                 key={i}

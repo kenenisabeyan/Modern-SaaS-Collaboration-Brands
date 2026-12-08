@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { scrollSection, scrollStagger, scrollItem, viewportConfig } from '../utils/animations.js';
+import { scrollSection, viewportConfig } from '../utils/animations.js';
 import { 
-  Check, X, ArrowRight, ChevronDown, Loader2, Sparkles, Shield, 
-  Zap, Video, DollarSign, Users, Wrench, Search, MessageSquare, Mail
+  Check, X, ArrowRight, ChevronDown, Loader2, Shield, 
+  Video, DollarSign, Users, Wrench, Search, Mail
 } from 'lucide-react';
 import api from '../services/api.js';
 
@@ -70,7 +70,7 @@ const faqData = [
   }
 ];
 
-export default function Pricing({ onNavigate, initialSection }) {
+export default function Pricing({ onNavigate, initialSection, notify }) {
   const [isAnnual, setIsAnnual] = useState(true);
   const [currentPlan, setCurrentPlan] = useState('Free');
   const [isLoading, setIsLoading] = useState(false);
@@ -125,14 +125,14 @@ export default function Pricing({ onNavigate, initialSection }) {
     setIsLoading(true);
     try {
       const res = await api.upgradePlan(token, planName);
-      if (res.success) {
+      if (res.success && res.data?.plan) {
         setCurrentPlan(res.data.plan);
-        alert(`Successfully switched to ${planName} plan!`);
+        notify?.('success', `Successfully switched to ${res.data.plan} plan!`);
       } else {
-        alert(res.message || 'Failed to update plan.');
+        notify?.('error', res.message || 'Failed to update plan.');
       }
-    } catch (error) {
-      alert('An error occurred while updating the plan.');
+    } catch {
+      notify?.('error', 'An error occurred while updating the plan.');
     } finally {
       setIsLoading(false);
       setActionPlan('');

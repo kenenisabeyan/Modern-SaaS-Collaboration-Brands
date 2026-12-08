@@ -67,16 +67,41 @@ export const api = {
     return parseApiResponse(response);
   },
 
+  async updateProfile(token, username) {
+    const response = await fetch(`${API_BASE_URL}/auth/me`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ username }),
+    });
+    return parseApiResponse(response);
+  },
+
+  async upgradePlan(token, plan) {
+    const response = await fetch(`${API_BASE_URL}/auth/plan`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ plan }),
+    });
+    return parseApiResponse(response);
+  },
+
   // Room endpoints
-  async createRoom(token, roomId = null) {
+  async createRoom(token, roomId = null, title = null) {
     try {
+      const payload = title ? { roomId, title } : { roomId };
       const response = await fetch(`${API_BASE_URL}/rooms`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ roomId }),
+        body: JSON.stringify(payload),
       });
       const data = await parseApiResponse(response);
       

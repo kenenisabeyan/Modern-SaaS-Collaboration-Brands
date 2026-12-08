@@ -1,8 +1,10 @@
 import models from '../database/index.js';
+import { CUSTOM_ROOM_ID_REGEX } from '../middleware/validation.js';
 
 const { Room, User, Message } = models;
 
-const ROOM_ID_PATTERN = /^[a-z0-9]{3}-[a-z0-9]{4}-[a-z0-9]{3}$/;
+const ROOM_ID_PATTERN = CUSTOM_ROOM_ID_REGEX;
+const RESERVED_ROOM_IDS = new Set(['my-rooms']);
 const ROOM_ALPHABET = 'abcdefghijkmnopqrstuvwxyz23456789';
 
 const randomSegment = (length) =>
@@ -29,12 +31,13 @@ const generateUniqueRoomId = async () => {
 export const createRoom = async (req, res, next) => {
   try {
     const requestedRoomId = normalizeRoomId(req.body?.roomId);
+    const requestedTitle = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 100) : null;
     const finalRoomId = requestedRoomId || (await generateUniqueRoomId());
 
-    if (!ROOM_ID_PATTERN.test(finalRoomId)) {
+    if (!ROOM_ID_PATTERN.test(finalRoomId) || RESERVED_ROOM_IDS.has(finalRoomId)) {
       return res.status(400).json({
         success: false,
-        message: 'Room ID must use the format abc-defg-hij.',
+        message: 'Room ID must be 3-50 lowercase letters, numbers, or single hyphens.',
       });
     }
 
@@ -53,6 +56,7 @@ export const createRoom = async (req, res, next) => {
         data: {
           id: existingRoom.id,
           roomId: existingRoom.roomId,
+          title: existingRoom.title || null,
           createdBy: existingRoom.createdBy,
           isHost: true,
           created: false,
@@ -63,6 +67,7 @@ export const createRoom = async (req, res, next) => {
 
     const room = await Room.create({
       roomId: finalRoomId,
+      title: requestedTitle || null,
       createdBy: req.user.id,
     });
 
@@ -72,6 +77,7 @@ export const createRoom = async (req, res, next) => {
       data: {
         id: room.id,
         roomId: room.roomId,
+        title: room.title || null,
         createdBy: room.createdBy,
         isHost: true,
         created: true,
