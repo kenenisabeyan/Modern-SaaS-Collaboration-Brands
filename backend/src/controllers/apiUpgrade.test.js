@@ -7,6 +7,7 @@ import Message from '../models/Message.js';
 import { getMe, updateProfile, upgradePlan } from './authController.js';
 import { createRoom } from './roomController.js';
 import { createRoomSchema, updateProfileSchema, upgradePlanSchema } from '../middleware/validation.js';
+import { normalizeReaction } from '../sockets/index.js';
 
 function createMockRes() {
   const res = {
@@ -118,7 +119,7 @@ describe('API Action Upgrades (Profile, Plan, Custom Rooms)', () => {
   });
 
   describe('Custom Room Creation Action', () => {
-    it('creates a custom named room and reuses own existing room cleanly', async () => {
+    it('reuses own existing custom room cleanly', async () => {
       const user = await User.create({
         username: 'roomowner',
         email: 'roomowner@example.com',
@@ -144,6 +145,13 @@ describe('API Action Upgrades (Profile, Plan, Custom Rooms)', () => {
       );
       expect(reuseRes.statusCode).toBe(200);
       expect(reuseRes.body.data.created).toBe(false);
+    });
+
+    it('sanitizes room reactions strictly to allowed emojis', () => {
+      expect(normalizeReaction('👍')).toBe('👍');
+      expect(normalizeReaction(' 🎉 ')).toBe('🎉');
+      expect(normalizeReaction('<script>alert(1)</script>')).toBeNull();
+      expect(normalizeReaction('')).toBeNull();
     });
   });
 });

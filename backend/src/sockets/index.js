@@ -10,7 +10,7 @@ const waitingUsers = new Map(); // roomId -> Map(socketId -> waiting participant
 
 const ALLOWED_REACTIONS = new Set(['👍', '👏', '❤️', '🔥', '🎉', '🙌']);
 
-const normalizeReaction = (value) => {
+export const normalizeReaction = (value) => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return ALLOWED_REACTIONS.has(trimmed) ? trimmed : null;
@@ -264,8 +264,7 @@ export const setupSocketHandlers = (io) => {
 
     socket.on('admit-user', ({ roomId: rawRoomId, targetSocketId }) => {
       const roomId = normalizeRoomId(rawRoomId);
-      const host = activeUsers.get(socket.id);
-      if (!host?.isHost || host.roomId !== roomId) {
+      if (!isRoomHost(socket.id, roomId)) {
         socket.emit('admission-error', { message: 'Only the meeting host can admit participants.' });
         return;
       }
