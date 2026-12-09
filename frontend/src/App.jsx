@@ -1,20 +1,21 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import About from './components/About';
-import Auth from './components/Auth';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import Dashboard from './components/Dashboard';
-import MeetingRoom from './components/MeetingRoom';
-import Features from './components/Features';
-import Pricing from './components/Pricing';
 import { roomIdFromPathname } from './routeUtils.js';
 import { AnimatePresence } from 'framer-motion';
 import PageTransition from './components/ui/PageTransition';
 import ParticleBackground from './components/ui/ParticleBackground';
 import Header from './components/ui/Header';
 import Footer from './components/ui/Footer';
-import UserDashboard from './components/UserDashboard';
-import UserProfile from './components/UserProfile';
-import UserSettings from './components/UserSettings';
 import ScrollEnhancer from './components/ui/ScrollEnhancer';
+
+const About = lazy(() => import('./components/About'));
+const Auth = lazy(() => import('./components/Auth'));
+const MeetingRoom = lazy(() => import('./components/MeetingRoom'));
+const Features = lazy(() => import('./components/Features'));
+const Pricing = lazy(() => import('./components/Pricing'));
+const UserDashboard = lazy(() => import('./components/UserDashboard'));
+const UserProfile = lazy(() => import('./components/UserProfile'));
+const UserSettings = lazy(() => import('./components/UserSettings'));
 
 function readRouteSnapshot() {
   if (typeof window !== 'undefined') {
@@ -112,7 +113,8 @@ function App() {
   };
 
   const leaveRoom = () => {
-    setRouteState({ currentRoomId: '', currentView: 'dashboard' });
+    const authed = Boolean(localStorage.getItem('token'));
+    setRouteState({ currentRoomId: '', currentView: authed ? 'user-dashboard' : 'dashboard' });
     window.history.pushState({}, '', '/');
   };
 
@@ -168,35 +170,46 @@ function App() {
 
       <AnimatePresence mode="wait">
         <PageTransition key={currentView} currentKey={currentView}>
-          {currentView === 'auth' && <Auth onNavigate={handleAuthSuccess} />}
-          
-          {currentView === 'dashboard' && (
-            <Dashboard onNavigate={setCurrentView} onJoinRoom={navigateToRoom} notify={notify} />
-          )}
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] text-[#1E2761]">
+                <div className="flex flex-col items-center space-y-3">
+                  <div className="w-9 h-9 rounded-full border-2 border-[#1E2761]/20 border-t-[#FF5A36] animate-spin" />
+                  <span className="text-xs font-bold tracking-wider uppercase text-slate-500">Loading workspace...</span>
+                </div>
+              </div>
+            }
+          >
+            {currentView === 'auth' && <Auth onNavigate={handleAuthSuccess} />}
+            
+            {currentView === 'dashboard' && (
+              <Dashboard onNavigate={setCurrentView} onJoinRoom={navigateToRoom} notify={notify} />
+            )}
 
-          {currentView === 'user-dashboard' && (
-            isAuthenticated ? (
-              <UserDashboard onNavigate={setCurrentView} onJoinRoom={navigateToRoom} notify={notify} />
-            ) : (
-              <Auth onNavigate={handleAuthSuccess} />
-            )
-          )}
+            {currentView === 'user-dashboard' && (
+              isAuthenticated ? (
+                <UserDashboard onNavigate={setCurrentView} onJoinRoom={navigateToRoom} notify={notify} />
+              ) : (
+                <Auth onNavigate={handleAuthSuccess} />
+              )
+            )}
 
-          {currentView === 'profile' && isAuthenticated && (
-            <UserProfile onNavigate={setCurrentView} notify={notify} />
-          )}
+            {currentView === 'profile' && isAuthenticated && (
+              <UserProfile onNavigate={setCurrentView} notify={notify} />
+            )}
 
-          {currentView === 'settings' && isAuthenticated && (
-            <UserSettings onNavigate={setCurrentView} notify={notify} />
-          )}
-          
-          {currentView === 'about' && <About onNavigate={setCurrentView} />}
-          {currentView === 'features' && <Features onNavigate={setCurrentView} />}
-          {currentView === 'how-it-works' && <Features onNavigate={setCurrentView} initialSection="how-it-works" />}
-          {currentView === 'pricing' && <Pricing onNavigate={setCurrentView} notify={notify} />}
-          {currentView === 'faq' && <Pricing onNavigate={setCurrentView} initialSection="faq" />}
-          {currentView === 'contact' && <Pricing onNavigate={setCurrentView} initialSection="contact-solutions" />}
-          {currentView === 'meeting' && <MeetingRoom onLeave={leaveRoom} roomId={currentRoomId} notify={notify} />}
+            {currentView === 'settings' && isAuthenticated && (
+              <UserSettings onNavigate={setCurrentView} notify={notify} />
+            )}
+            
+            {currentView === 'about' && <About onNavigate={setCurrentView} />}
+            {currentView === 'features' && <Features onNavigate={setCurrentView} />}
+            {currentView === 'how-it-works' && <Features onNavigate={setCurrentView} initialSection="how-it-works" />}
+            {currentView === 'pricing' && <Pricing onNavigate={setCurrentView} notify={notify} />}
+            {currentView === 'faq' && <Pricing onNavigate={setCurrentView} initialSection="faq" />}
+            {currentView === 'contact' && <Pricing onNavigate={setCurrentView} initialSection="contact-solutions" />}
+            {currentView === 'meeting' && <MeetingRoom onLeave={leaveRoom} roomId={currentRoomId} notify={notify} />}
+          </Suspense>
         </PageTransition>
       </AnimatePresence>
 

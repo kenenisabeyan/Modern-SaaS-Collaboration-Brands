@@ -88,7 +88,7 @@
   }
   
   .light .premium-card {
-    @apply bg-white backdrop-blur-none border-slate-200 shadow-xl hover:border-[#0DA9CF]/40 hover:shadow-2xl hover:bg-white;
+    @apply bg-white backdrop-blur-none border-slate-200 shadow-xl hover:border-[#FF5A36]/40 hover:shadow-2xl hover:bg-white;
   }
   
   .premium-card::before {
@@ -104,11 +104,11 @@
 
   /* Premium SaaS Input */
   .premium-input {
-    @apply w-full bg-[#050816]/60 border border-white/10 rounded-full px-4 py-3 text-sm text-white placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0DA9CF]/50 focus:border-[#0DA9CF] transition-all duration-300 shadow-inner backdrop-blur-md;
+    @apply w-full bg-[#050816]/60 border border-white/10 rounded-full px-4 py-3 text-sm text-white placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#FF5A36]/40 focus:border-[#FF5A36] transition-all duration-300 shadow-inner backdrop-blur-md;
   }
   
   .light .premium-input {
-    @apply bg-white border-slate-200 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-[#0DA9CF] backdrop-blur-none shadow-sm;
+    @apply bg-white border-slate-200 text-[#1E2761] placeholder-slate-400 focus:bg-white focus:border-[#1E2761] backdrop-blur-none shadow-sm;
   }
   
   .premium-input:-webkit-autofill,
@@ -134,20 +134,19 @@
   }
   
   .premium-btn-primary {
-    @apply bg-[#0DA9CF] text-white hover:bg-[#0C8DB0] shadow-[0_0_20px_rgba(13,169,207,0.35)] hover:shadow-[0_0_30px_rgba(13,169,207,0.55)];
+    @apply bg-[#FF5A36] text-white hover:bg-[#E04826] shadow-[0_0_20px_rgba(255,90,54,0.3)] hover:shadow-[0_0_30px_rgba(255,90,54,0.45)];
   }
   
   .light .premium-btn-primary {
-    @apply bg-[#0DA9CF] text-white hover:bg-[#0C8DB0] shadow-md hover:shadow-lg shadow-[#0DA9CF]/25;
+    @apply bg-[#FF5A36] text-white hover:bg-[#E04826] shadow-md hover:shadow-lg shadow-[#FF5A36]/25;
   }
   
-  /* Brand Button 1: Cyan #0DA9CF */
   .premium-btn-brand {
-    @apply bg-[#0DA9CF] text-white hover:bg-[#0C8DB0] shadow-[0_0_20px_rgba(13,169,207,0.35)] hover:shadow-[0_0_30px_rgba(13,169,207,0.55)] border border-white/5;
+    @apply bg-[#1E2761] text-white hover:bg-[#151A44] shadow-[0_0_20px_rgba(30,39,97,0.3)] border border-white/5;
   }
   
   .light .premium-btn-brand {
-    @apply shadow-[0_0_20px_rgba(13,169,207,0.3)] hover:shadow-[0_0_30px_rgba(13,169,207,0.45)] border-[#0DA9CF];
+    @apply bg-[#1E2761] text-white hover:bg-[#151A44] shadow-md border-[#1E2761];
   }
   
   /* Brand Button 2: Orange #F67E31 */
@@ -169,11 +168,11 @@
   }
   
   .premium-btn-secondary {
-    @apply bg-white/[0.03] border border-[#0DA9CF]/30 text-[#0DA9CF] hover:bg-[#0DA9CF]/10 backdrop-blur-sm;
+    @apply bg-white/[0.03] border border-[#1E2761]/30 text-[#1E2761] hover:bg-[#1E2761]/10 backdrop-blur-sm;
   }
   
   .light .premium-btn-secondary {
-    @apply bg-white border border-[#0DA9CF]/30 text-[#0DA9CF] hover:bg-[#0DA9CF]/10 shadow-sm;
+    @apply bg-white border border-[#1E2761]/25 text-[#1E2761] hover:bg-[#F5F7FA] shadow-sm;
   }
 
   /* Ultra-Clean Modern Scrollbar */
@@ -233,7 +232,7 @@
   position: absolute;
   width: 600px;
   height: 600px;
-  background: radial-gradient(circle, rgba(13,169,207,0.2) 0%, rgba(0,0,0,0) 70%);
+  background: radial-gradient(circle, rgba(255,90,54,0.16) 0%, rgba(0,0,0,0) 70%);
   border-radius: 50%;
   pointer-events: none;
   z-index: -1;
