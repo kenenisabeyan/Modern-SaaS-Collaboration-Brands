@@ -172,7 +172,7 @@ function App() {
         <PageTransition key={currentView} currentKey={currentView}>
           <Suspense
             fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] text-[#1E2761]">
+              <div className={`min-h-screen flex items-center justify-center ${isDashboardMode ? 'bg-[#F5F7FA]' : 'bg-[#FEFEFE]'} text-[#1E2761]`}>
                 <div className="flex flex-col items-center space-y-3">
                   <div className="w-9 h-9 rounded-full border-2 border-[#1E2761]/20 border-t-[#FF5A36] animate-spin" />
                   <span className="text-xs font-bold tracking-wider uppercase text-slate-500">Loading workspace...</span>

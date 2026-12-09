@@ -8,6 +8,19 @@ const activeUsers = new Map(); // socketId -> participant
 const roomParticipants = new Map(); // roomId -> Map(socketId -> participant)
 const waitingUsers = new Map(); // roomId -> Map(socketId -> waiting participant)
 
+const ALLOWED_REACTIONS = new Set(['👍', '👏', '❤️', '🔥', '🎉', '🙌']);
+
+const normalizeReaction = (value) => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return ALLOWED_REACTIONS.has(trimmed) ? trimmed : null;
+};
+
+const isRoomHost = (socketId, roomId) => {
+  const host = activeUsers.get(socketId);
+  return Boolean(host?.isHost && host.roomId === roomId);
+};
+
 const normalizeRoomId = (roomId) => (typeof roomId === 'string' ? roomId.trim().toLowerCase() : '');
 const cleanUsername = (username) => {
   if (typeof username !== 'string') return 'Guest';
@@ -286,8 +299,7 @@ export const setupSocketHandlers = (io) => {
 
     socket.on('deny-user', ({ roomId: rawRoomId, targetSocketId }) => {
       const roomId = normalizeRoomId(rawRoomId);
-      const host = activeUsers.get(socket.id);
-      if (!host?.isHost || host.roomId !== roomId) {
+      if (!isRoomHost(socket.id, roomId)) {
         socket.emit('admission-error', { message: 'Only the meeting host can reject participants.' });
         return;
       }
@@ -302,10 +314,37 @@ export const setupSocketHandlers = (io) => {
       console.log(`Socket ${targetSocketId} was denied entry to room ${roomId}`);
     });
 
+    socket.on('admit-all', ({ roomId: rawRoomId }) => {
+      const roomId = normalizeRoomId(rawRoomId);
+      if (!isRoomHost(socket.id, roomId)) {
+        socket.emit('admission-error', { message: 'Only the meeting host can admit participants.' });
+        return;
+      }
+
+      const waitingMap = waitingUsers.get(roomId);
+      if (!waitingMap || waitingMap.size === 0) return;
+
+      for (const [targetSocketId, waitingUser] of Array.from(waitingMap.entries())) {
+        waitingMap.delete(targetSocketId);
+        const targetSocket = io.sockets.sockets.get(targetSocketId);
+        if (targetSocket) {
+          admitSocketToRoom({
+            io,
+            targetSocket,
+            roomId,
+            userInfo: waitingUser,
+            isHost: false,
+          });
+        }
+      }
+
+      emitWaitingUsersList(io, roomId);
+      deleteRoomMapsIfEmpty(roomId);
+    });
+
     socket.on('kick-user', ({ roomId: rawRoomId, targetSocketId }) => {
       const roomId = normalizeRoomId(rawRoomId);
-      const host = activeUsers.get(socket.id);
-      if (!host?.isHost || host.roomId !== roomId) return;
+      if (!isRoomHost(socket.id, roomId)) return;
 
       const targetParticipant = activeUsers.get(targetSocketId);
       if (targetParticipant && targetParticipant.roomId === roomId && !targetParticipant.isHost) {
@@ -317,10 +356,22 @@ export const setupSocketHandlers = (io) => {
       }
     });
 
+    socket.on('mute-participant', ({ roomId: rawRoomId, targetSocketId }) => {
+      const roomId = normalizeRoomId(rawRoomId);
+      if (!isRoomHost(socket.id, roomId)) return;
+
+      const targetParticipant = roomParticipants.get(roomId)?.get(targetSocketId);
+      if (!targetParticipant || targetParticipant.isHost) return;
+
+      targetParticipant.audioEnabled = false;
+      const targetSocket = io.sockets.sockets.get(targetSocketId);
+      if (targetSocket) targetSocket.emit('force-mute');
+      emitParticipantsList(io, roomId);
+    });
+
     socket.on('mute-all-users', ({ roomId: rawRoomId }) => {
       const roomId = normalizeRoomId(rawRoomId);
-      const host = activeUsers.get(socket.id);
-      if (!host?.isHost || host.roomId !== roomId) return;
+      if (!isRoomHost(socket.id, roomId)) return;
 
       const participants = roomParticipants.get(roomId);
       if (participants) {
@@ -447,8 +498,9 @@ export const setupSocketHandlers = (io) => {
     socket.on('room-reaction', ({ roomId: rawRoomId, reaction }) => {
       const roomId = normalizeRoomId(rawRoomId);
       const participant = activeUsers.get(socket.id);
-      if (!participant || participant.roomId !== roomId) return;
-      io.to(roomId).emit('room-reaction', { socketId: socket.id, reaction, username: participant.username });
+      const safeReaction = normalizeReaction(reaction);
+      if (!participant || participant.roomId !== roomId || !safeReaction) return;
+      io.to(roomId).emit('room-reaction', { socketId: socket.id, reaction: safeReaction, username: participant.username });
     });
 
     socket.on('disconnect', () => {
