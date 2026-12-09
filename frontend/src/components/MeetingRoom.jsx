@@ -189,12 +189,6 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       if (!activeIds.has(id)) {
         monitors[id]?.stop();
         delete monitors[id];
-        setSpeakingPeers((prev) => {
-          if (!(id in prev)) return prev;
-          const next = { ...prev };
-          delete next[id];
-          return next;
-        });
       }
     });
 
@@ -233,6 +227,12 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       delete peerConnections.current[socketId];
       delete pendingCandidates.current[socketId];
       setRemoteStreams((prev) => {
+        const next = { ...prev };
+        delete next[socketId];
+        return next;
+      });
+      setSpeakingPeers((prev) => {
+        if (!(socketId in prev)) return prev;
         const next = { ...prev };
         delete next[socketId];
         return next;
@@ -342,19 +342,39 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const videoDevices = devices.filter((device) => device.kind === 'videoinput');
         const audioDevices = devices.filter((device) => device.kind === 'audioinput');
+        const saved = readSavedDevices();
+        const preferredVideoId = videoDevices.some((d) => d.deviceId === saved.videoDeviceId)
+          ? saved.videoDeviceId
+          : '';
+        const preferredAudioId = audioDevices.some((d) => d.deviceId === saved.audioDeviceId)
+          ? saved.audioDeviceId
+          : '';
 
         const hdPreset = {
-          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: {
+            ...(preferredVideoId ? { deviceId: { ideal: preferredVideoId } } : {}),
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: {
+            ...(preferredAudioId ? { deviceId: { ideal: preferredAudioId } } : {}),
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
         };
         const sdPreset = {
           video: {
-            ...(videoDevices[0]?.deviceId ? { deviceId: { exact: videoDevices[0].deviceId } } : {}),
+            ...(preferredVideoId || videoDevices[0]?.deviceId
+              ? { deviceId: { ideal: preferredVideoId || videoDevices[0].deviceId } }
+              : {}),
             width: { ideal: 640 },
             height: { ideal: 480 },
           },
           audio: {
-            ...(audioDevices[0]?.deviceId ? { deviceId: { exact: audioDevices[0].deviceId } } : {}),
+            ...(preferredAudioId || audioDevices[0]?.deviceId
+              ? { deviceId: { ideal: preferredAudioId || audioDevices[0].deviceId } }
+              : {}),
             echoCancellation: true,
             noiseSuppression: true,
           },
@@ -404,6 +424,10 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
 
         const audioMutedState = audioTracks.length === 0 || !audioTracks[0].enabled;
         const videoOffState = videoTracks.length === 0 || !videoTracks[0].enabled;
+        const activeAudioId = audioTracks[0]?.getSettings?.()?.deviceId;
+        const activeVideoId = videoTracks[0]?.getSettings?.()?.deviceId;
+        if (activeAudioId) setSelectedAudioId(activeAudioId);
+        if (activeVideoId) setSelectedVideoId(activeVideoId);
 
         setLocalStream(stream);
         setIsVideoOff(videoOffState);
@@ -535,6 +559,38 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       setIsHost(Boolean(data.isHost));
       syncParticipants(data.participants || []);
       acquireLocalMedia();
+
+      const token = localStorage.getItem('token');
+      if (token && !historyLoadedRef.current) {
+        historyLoadedRef.current = true;
+        const currentUsername = localStorage.getItem('username') || '';
+        let currentUserId = '';
+        try {
+          const cachedUser = JSON.parse(localStorage.getItem('user') || '{}');
+          currentUserId = cachedUser?.id || '';
+        } catch {
+          // Ignore malformed user cache
+        }
+
+        api.joinRoom(token, roomId).then((res) => {
+          if (!cancelled && res?.success && Array.isArray(res.data?.messages) && res.data.messages.length > 0) {
+            const history = res.data.messages.map((item) => ({
+              message: item.message,
+              username: item.senderName || 'Participant',
+              timestamp: item.timestamp,
+              isOwn: Boolean(
+                (currentUserId && String(item.sender) === String(currentUserId)) ||
+                  (currentUsername && item.senderName === currentUsername)
+              ),
+            }));
+            setMessages((prev) => {
+              const seen = new Set(prev.map((m) => `${m.timestamp}|${m.message}`));
+              const merged = history.filter((m) => !seen.has(`${m.timestamp}|${m.message}`));
+              return [...merged, ...prev];
+            });
+          }
+        }).catch(() => {});
+      }
     };
 
     const onWaitingForHost = () => {
@@ -639,8 +695,13 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
 
     const onChatMessage = (data) => {
       const isOwn = data.socketId === socket.id;
-      if (!isOwn && prefsRef.current.chatSounds) {
-        playChatChime();
+      if (!isOwn) {
+        if (prefsRef.current.chatSounds) {
+          playChatChime();
+        }
+        if (!isChatOpenRef.current) {
+          setUnreadCount((prev) => prev + 1);
+        }
       }
       setMessages((prev) => [
         ...prev,
@@ -734,12 +795,15 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
 
       reactionTimersRef.current.forEach((timer) => clearTimeout(timer));
       reactionTimersRef.current = [];
+      historyLoadedRef.current = false;
       stopLocalMedia();
       closeAllPeers();
       setParticipants([]);
       setWaitingUsers([]);
       setRemoteStreams({});
+      setSpeakingPeers({});
       setMessages([]);
+      setUnreadCount(0);
       setActiveReactions([]);
       acquireMediaRef.current = null;
     };
