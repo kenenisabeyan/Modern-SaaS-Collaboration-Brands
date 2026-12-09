@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api.js';
 import { roomIdFromPathname } from '../routeUtils.js';
-import { readMeetingPreferences } from '../utils/preferences.js';
+import { readMeetingPreferences, readSavedDevices, savePreferredDevice } from '../utils/preferences.js';
 
 export default function UserDashboard({ onJoinRoom, notify }) {
   const [myRooms, setMyRooms] = useState([]);
@@ -137,7 +137,17 @@ export default function UserDashboard({ onJoinRoom, notify }) {
       setIsPreviewActive(false);
     } else {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const saved = readSavedDevices();
+        const constraints = {
+          video: saved.videoDeviceId ? { deviceId: { ideal: saved.videoDeviceId } } : true,
+          audio: saved.audioDeviceId ? { deviceId: { ideal: saved.audioDeviceId } } : true,
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        const videoId = stream.getVideoTracks()[0]?.getSettings?.()?.deviceId;
+        const audioId = stream.getAudioTracks()[0]?.getSettings?.()?.deviceId;
+        if (videoId) savePreferredDevice('video', videoId);
+        if (audioId) savePreferredDevice('audio', audioId);
+
         previewStreamRef.current = stream;
         setPreviewStream(stream);
         setIsPreviewActive(true);
@@ -737,6 +747,11 @@ export default function UserDashboard({ onJoinRoom, notify }) {
                   variants={scrollItem}
                   className="bg-[#F5F7FA] hover:bg-slate-100/80 rounded-2xl p-4 transition-all flex flex-col justify-between gap-3 group border-none shadow-none"
                 >
+                  {room.title && (
+                    <p className="text-xs sm:text-sm font-bold text-[#1E2761] truncate">
+                      {room.title}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs sm:text-sm font-bold text-[#1E2761] bg-white px-2.5 py-1 rounded-lg border-none shadow-none">
                       {room.roomId}

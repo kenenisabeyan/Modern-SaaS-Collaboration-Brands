@@ -810,13 +810,19 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   }, [roomId, notify]);
 
   useEffect(() => {
-    if (isInitializing || mediaError || !localStream) return;
+    if (isInitializing || mediaError) return;
     const el = localVideoRef.current;
     if (!el) return;
 
-    if (el.srcObject !== localStream) el.srcObject = localStream;
+    const activeStream =
+      isScreenSharing && screenTrackRef.current
+        ? new MediaStream([screenTrackRef.current])
+        : localStream;
+    if (!activeStream) return;
+
+    if (el.srcObject !== activeStream) el.srcObject = activeStream;
     el.play?.().catch(() => {});
-  }, [localStream, isInitializing, mediaError, isVideoOff]);
+  }, [localStream, isInitializing, mediaError, isVideoOff, activePinnedId, isScreenSharing]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
