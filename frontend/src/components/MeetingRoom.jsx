@@ -943,6 +943,109 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     notify?.('success', 'Muted all guests.');
   };
 
+  const handleMuteParticipant = (targetSocketId, participantName) => {
+    getSocket().emit('mute-participant', { roomId, targetSocketId });
+    notify?.('info', `Muted ${participantName || 'participant'}.`);
+  };
+
+  const handleAdmitAll = () => {
+    getSocket().emit('admit-all', { roomId });
+    setWaitingUsers([]);
+    notify?.('success', 'Admitted all waiting guests.');
+  };
+
+  const openChatPanel = () => {
+    setIsDevicesOpen(false);
+    setIsReactionsOpen(false);
+    setIsParticipantsOpen(false);
+    setIsChatOpen((prev) => {
+      const next = !prev;
+      if (next) setUnreadCount(0);
+      return next;
+    });
+  };
+
+  const openParticipantsPanel = () => {
+    setIsDevicesOpen(false);
+    setIsReactionsOpen(false);
+    setIsChatOpen(false);
+    setIsParticipantsOpen((prev) => !prev);
+  };
+
+  const togglePinTile = (tileId) => {
+    setPinnedTileId((prev) => (prev === tileId ? null : tileId));
+  };
+
+  const toggleMirrorVideo = () => {
+    setPrefs((prev) => {
+      const nextMirror = !prev.mirrorVideo;
+      saveBoolPreference('mirrorVideo', nextMirror);
+      return { ...prev, mirrorVideo: nextMirror };
+    });
+  };
+
+  const switchMediaDevice = async (kind, deviceId) => {
+    if (!deviceId || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const constraint = kind === 'audio'
+        ? { audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true } }
+        : {
+            video: {
+              deviceId: { exact: deviceId },
+              width: { ideal: prefsRef.current.hdVideo ? 1280 : 640 },
+              height: { ideal: prefsRef.current.hdVideo ? 720 : 480 },
+            },
+          };
+
+      const freshStream = await navigator.mediaDevices.getUserMedia(constraint);
+      const newTrack = kind === 'audio' ? freshStream.getAudioTracks()[0] : freshStream.getVideoTracks()[0];
+      if (!newTrack) return;
+
+      newTrack.enabled = kind === 'audio' ? !isMuted : !isVideoOff;
+
+      const existing = mediaStreamRef.current;
+      const retainedTracks = existing
+        ? existing.getTracks().filter((track) => {
+            if (track.kind === kind) {
+              track.stop();
+              return false;
+            }
+            return true;
+          })
+        : [];
+
+      const updatedStream = new MediaStream([...retainedTracks, newTrack]);
+      mediaStreamRef.current = updatedStream;
+      setLocalStream(updatedStream);
+
+      if (kind === 'video' && isScreenSharing) {
+        // Keep active screen share track on peer connections until share stops
+      } else {
+        Object.values(peerConnections.current).forEach(({ pc }) => {
+          const sender = pc.getSenders().find((s) => s.track?.kind === kind);
+          if (sender) {
+            sender.replaceTrack(newTrack).catch(() => {});
+          } else {
+            pc.addTrack(newTrack, updatedStream);
+          }
+        });
+      }
+
+      if (kind === 'audio') {
+        setSelectedAudioId(deviceId);
+        savePreferredDevice('audio', deviceId);
+        notify?.('success', 'Microphone switched.');
+      } else {
+        setSelectedVideoId(deviceId);
+        savePreferredDevice('video', deviceId);
+        notify?.('success', 'Camera switched.');
+      }
+    } catch (err) {
+      console.warn('Device switch failed:', err);
+      notify?.('error', `Could not switch ${kind === 'audio' ? 'microphone' : 'camera'}.`);
+    }
+  };
+
   const handleSendReaction = (reaction) => {
     getSocket().emit('room-reaction', { roomId, reaction });
     setIsReactionsOpen(false);
@@ -953,7 +1056,15 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       toggleMute,
       toggleVideo,
       toggleHand,
-      toggleChat: () => setIsChatOpen((prev) => !prev),
+      toggleChat: () => {
+        setIsDevicesOpen(false);
+        setIsParticipantsOpen(false);
+        setIsChatOpen((prev) => {
+          const next = !prev;
+          if (next) setUnreadCount(0);
+          return next;
+        });
+      },
     };
   });
 
@@ -1115,6 +1226,13 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   }
 
   const allParticipantsCount = participants.length + 1;
+  const activePinnedId =
+    pinnedTileId === 'local' || participants.some((p) => p.socketId === pinnedTileId)
+      ? pinnedTileId
+      : null;
+
+  const isRightDrawerOpen = isChatOpen || isParticipantsOpen;
+
   const getGridClass = () => {
     if (allParticipantsCount === 1) return 'flex items-center justify-center';
     if (allParticipantsCount === 2) return 'grid grid-cols-1 md:grid-cols-2';
@@ -1123,6 +1241,201 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
   };
 
+  const renderLocalTile = (isSpotlightStage = false, isFilmstrip = false) => {
+    const isPinned = activePinnedId === 'local';
+    const tileSizing = isSpotlightStage
+      ? 'w-full h-full min-h-[260px]'
+      : isFilmstrip
+        ? 'aspect-video w-full shrink-0'
+        : allParticipantsCount === 1
+          ? 'max-w-[1720px] max-h-[calc(100vh-130px)] aspect-video mx-auto w-full h-full'
+          : 'aspect-video w-full h-full';
+
+    return (
+      <motion.div
+        key="local-tile"
+        initial={{ opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.3 }}
+        className={`bg-[#1E2761] rounded-2xl sm:rounded-3xl relative overflow-hidden flex items-center justify-center shadow-md group ${
+          isLocalSpeaking && !isMuted
+            ? 'ring-2 ring-emerald-400 border border-emerald-400'
+            : 'border border-[#151A44]'
+        } ${tileSizing}`}
+      >
+        {isInitializing && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#1E2761]/95 backdrop-blur-md">
+            <div className="flex flex-col items-center justify-center space-y-3">
+              <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-[#FF5A36]" />
+              <span className="text-[#FF5A36] text-xs font-bold uppercase tracking-wider">Starting camera...</span>
+            </div>
+          </div>
+        )}
+
+        {!isInitializing && mediaError && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center space-y-3 p-6 bg-[#1E2761]/95 backdrop-blur-md text-center">
+            <div className="w-14 h-14 rounded-full bg-[#FF5A36]/15 flex items-center justify-center border border-[#FF5A36]/30">
+              <VideoOff size={26} className="text-[#FF5A36]" />
+            </div>
+            <span className="text-white text-xs font-medium max-w-xs">{mediaError}</span>
+            <button type="button" onClick={handleRetryCamera} className="px-5 py-2 bg-[#FF5A36] hover:bg-[#E04826] text-white rounded-full text-xs font-bold transition-all shadow-md cursor-pointer">
+              Retry Camera
+            </button>
+          </div>
+        )}
+
+        {localStream && !mediaError && !isInitializing && (
+          <>
+            <video
+              ref={localVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className={`w-full h-full object-cover ${isVideoOff && !isScreenSharing ? 'opacity-0 absolute inset-0 pointer-events-none' : ''}`}
+              style={{ transform: prefs.mirrorVideo && !isScreenSharing ? 'scaleX(-1)' : 'none' }}
+              onError={() => setMediaError('Camera stream interrupted.')}
+            />
+            {isVideoOff && !isScreenSharing && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1E2761]">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#FF5A36] text-white flex items-center justify-center border-4 border-[#151A44]/60 shadow-xl">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-white">
+                    {(localStorage.getItem('username') || 'You')[0]?.toUpperCase()}
+                  </span>
+                </div>
+                {!isFilmstrip && <span className="mt-3 text-slate-300 text-xs font-semibold tracking-wide">Camera is off</span>}
+              </div>
+            )}
+          </>
+        )}
+
+        {allParticipantsCount > 1 && (
+          <button
+            type="button"
+            onClick={() => togglePinTile('local')}
+            className={`absolute top-3 right-3 p-2 rounded-xl backdrop-blur-md transition-all cursor-pointer flex items-center justify-center z-20 ${
+              isPinned
+                ? 'bg-[#FF5A36] text-white opacity-100 shadow-md'
+                : 'bg-[#1E2761]/80 hover:bg-[#FF5A36] text-white opacity-0 group-hover:opacity-100 border border-white/15'
+            }`}
+            title={isPinned ? 'Unpin from spotlight' : 'Pin to spotlight'}
+          >
+            {isPinned ? <PinOff size={15} /> : <Pin size={15} />}
+          </button>
+        )}
+
+        {isHandRaised && (
+          <div className="absolute top-4 left-4 bg-[#FF5A36] text-white px-3 py-1.5 rounded-full shadow-lg flex items-center space-x-1.5 text-xs font-bold animate-bounce z-20">
+            <Hand size={14} className="fill-current" />
+            <span>Hand Raised</span>
+          </div>
+        )}
+
+        <div className="absolute bottom-3 left-3 bg-[#1E2761]/85 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center space-x-2 border border-white/15 shadow-md z-10">
+          {isMuted ? (
+            <MicOff size={13} className="text-[#FF5A36]" />
+          ) : isLocalSpeaking ? (
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          ) : null}
+          <span>You{isHost ? ' (Host)' : ''}{isScreenSharing ? ' · Sharing' : ''}</span>
+        </div>
+      </motion.div>
+    );
+  };
+
+  const renderRemoteTile = (participant, isSpotlightStage = false, isFilmstrip = false) => {
+    const remoteStream = remoteStreams[participant.socketId];
+    const isSpeaking = Boolean(remoteStream) && Boolean(speakingPeers[participant.socketId]) && participant.audioEnabled !== false;
+    const isPinned = activePinnedId === participant.socketId;
+    const tileSizing = isSpotlightStage
+      ? 'w-full h-full min-h-[260px]'
+      : isFilmstrip
+        ? 'aspect-video w-full shrink-0'
+        : 'aspect-video w-full h-full';
+
+    return (
+      <motion.div
+        key={participant.socketId}
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+        className={`bg-[#1E2761] rounded-2xl sm:rounded-3xl relative overflow-hidden flex items-center justify-center group shadow-md ${
+          isSpeaking ? 'ring-2 ring-emerald-400 border border-emerald-400' : 'border border-[#151A44]'
+        } ${tileSizing}`}
+      >
+        {remoteStream && participant.videoEnabled !== false ? (
+          <RemoteVideoPlayer stream={remoteStream} className="w-full h-full object-cover" />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1E2761]">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#FF5A36] text-white flex items-center justify-center border-4 border-[#151A44]/60 shadow-xl">
+              <span className="text-2xl sm:text-3xl text-white font-extrabold">
+                {participant.username?.[0]?.toUpperCase() || 'U'}
+              </span>
+            </div>
+            {!isFilmstrip && <span className="mt-3 text-slate-300 text-xs font-semibold tracking-wide">{participant.username || 'Participant'}</span>}
+          </div>
+        )}
+
+        {participant.handRaised && (
+          <div className="absolute top-4 left-4 bg-[#FF5A36] text-white px-3 py-1.5 rounded-full shadow-lg flex items-center space-x-1.5 text-xs font-bold animate-bounce z-20">
+            <Hand size={14} className="fill-current" />
+            <span>Hand Raised</span>
+          </div>
+        )}
+
+        <div className="absolute bottom-3 left-3 bg-[#1E2761]/85 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center space-x-2 border border-white/15 shadow-md z-10">
+          {participant.audioEnabled === false ? (
+            <MicOff size={13} className="text-[#FF5A36]" />
+          ) : isSpeaking ? (
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          ) : null}
+          <span>{participant.username || 'User'}{participant.isHost ? ' (Host)' : ''}</span>
+        </div>
+
+        <div className="absolute top-3 right-3 flex items-center space-x-1.5 z-20">
+          <button
+            type="button"
+            onClick={() => togglePinTile(participant.socketId)}
+            className={`p-2 rounded-xl backdrop-blur-md transition-all cursor-pointer flex items-center justify-center ${
+              isPinned
+                ? 'bg-[#FF5A36] text-white opacity-100 shadow-md'
+                : 'bg-[#1E2761]/80 hover:bg-[#FF5A36] text-white opacity-0 group-hover:opacity-100 border border-white/15'
+            }`}
+            title={isPinned ? 'Unpin from spotlight' : 'Pin to spotlight'}
+          >
+            {isPinned ? <PinOff size={15} /> : <Pin size={15} />}
+          </button>
+
+          {isHost && !participant.isHost && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleMuteParticipant(participant.socketId, participant.username)}
+                className="bg-[#1E2761]/85 hover:bg-[#FF5A36] text-white p-2 rounded-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all border border-white/15 shadow-sm cursor-pointer flex items-center justify-center"
+                title="Mute participant"
+              >
+                <MicOff size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleKickUser(participant.socketId)}
+                className="bg-[#FF5A36] hover:bg-[#E04826] text-white p-2 rounded-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all border border-[#FF5A36] shadow-sm cursor-pointer flex items-center justify-center"
+                title="Remove participant"
+              >
+                <ShieldBan size={15} />
+              </button>
+            </>
+          )}
+        </div>
+      </motion.div>
+    );
+  };
+
+  const sortedParticipants = [...participants].sort((a, b) => {
+    if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
+    if (Boolean(a.handRaised) !== Boolean(b.handRaised)) return a.handRaised ? -1 : 1;
+    return (a.username || '').localeCompare(b.username || '');
+  });
+
   return (
     <div className="flex-1 flex h-screen overflow-hidden bg-[#F5F7FA] text-[#1E2761] font-sans relative selection:bg-[#FF5A36] selection:text-white">
       {/* Subtle Brand Ambiance */}
@@ -1130,30 +1443,33 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       <div className="absolute bg-[#1E2761]/5 blur-[180px] w-[700px] h-[700px] rounded-full bottom-[-10%] right-[-10%] pointer-events-none"></div>
 
       {/* Main Content Area */}
-      <div className={`flex-1 flex flex-col transition-all duration-300 relative z-10 ${isChatOpen ? 'pr-0 md:pr-96' : 'pr-0'}`}>
+      <div className={`flex-1 flex flex-col transition-all duration-300 relative z-10 ${isRightDrawerOpen ? 'pr-0 md:pr-96' : 'pr-0'}`}>
         
         {/* ========================================================
             TOP BAR: Floating Brand HUD
            ======================================================== */}
         <header className="absolute top-0 left-0 right-0 z-30 pointer-events-none p-3 sm:p-5 flex items-center justify-between">
           
-          {/* Top-Left: Brand Badge & Meeting Code (mobile fallback) */}
+          {/* Top-Left: Brand Badge & Meeting Code */}
           <div className="pointer-events-auto flex items-center space-x-2.5 bg-white/95 backdrop-blur-xl border border-[#E4E8EE] px-4 py-2 rounded-full text-[#1E2761] shadow-sm">
             <span className="w-2 h-2 rounded-full bg-[#FF5A36] shrink-0 animate-pulse"></span>
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('Do you want to leave this meeting session and return to the home page?')) {
+                if (window.confirm('Do you want to leave this meeting session and return to the dashboard?')) {
                   onLeave();
                 }
               }}
               className="font-extrabold text-xs tracking-wider uppercase text-[#1E2761] hover:text-[#FF5A36] transition-colors cursor-pointer select-none"
-              title="Return to Home"
+              title="Return to Dashboard"
             >
               COVIDEO
             </button>
             <span className="w-1 h-1 rounded-full bg-[#E4E8EE]"></span>
             <span className="font-mono text-xs text-slate-500 font-bold">{roomId}</span>
+            <span className="hidden md:inline-block font-mono text-[11px] font-bold text-[#FF5A36] bg-[#FF5A36]/10 px-2 py-0.5 rounded-full">
+              {formatElapsedTime(elapsedSeconds)}
+            </span>
             <button 
               type="button" 
               onClick={handleCopyLink} 
@@ -1182,144 +1498,51 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
               <span>Encrypted P2P</span>
             </div>
 
-            <div className="flex sm:hidden items-center space-x-1.5 bg-white/95 backdrop-blur-xl px-3 py-1.5 rounded-full border border-[#E4E8EE] text-xs font-bold text-[#1E2761] shadow-sm">
+            <button
+              type="button"
+              onClick={openParticipantsPanel}
+              className="flex sm:hidden items-center space-x-1.5 bg-white/95 backdrop-blur-xl px-3 py-1.5 rounded-full border border-[#E4E8EE] text-xs font-bold text-[#1E2761] shadow-sm cursor-pointer"
+              title="View participants"
+            >
               <Users size={13} className="text-[#FF5A36]" />
               <span>{allParticipantsCount}</span>
-            </div>
+            </button>
           </div>
 
         </header>
 
         {/* ========================================================
-            VIDEO STAGE: Full Viewport Cinema Grid
+            VIDEO STAGE: Gallery Grid or Spotlight Pinned Layout
            ======================================================== */}
         <main className="flex-1 p-2 sm:p-4 md:p-5 pt-16 sm:pt-20 pb-24 sm:pb-28 overflow-hidden w-full h-full flex items-center justify-center">
-          <div className={`${getGridClass()} gap-3 sm:gap-4 w-full h-full max-w-[1780px] mx-auto`}>
-            
-            {/* Local Video Tile */}
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3 }}
-              className={`bg-[#1E2761] rounded-2xl sm:rounded-3xl relative overflow-hidden flex items-center justify-center border border-[#151A44] shadow-md group w-full h-full ${
-                allParticipantsCount === 1 
-                  ? 'max-w-[1720px] max-h-[calc(100vh-130px)] aspect-video mx-auto' 
-                  : 'aspect-video'
-              }`}
-            >
-              {isInitializing && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#1E2761]/95 backdrop-blur-md">
-                  <div className="flex flex-col items-center justify-center space-y-3">
-                    <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-[#FF5A36]" />
-                    <span className="text-[#FF5A36] text-xs font-bold uppercase tracking-wider">Starting camera...</span>
-                  </div>
-                </div>
-              )}
-
-              {!isInitializing && mediaError && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center space-y-3 p-6 bg-[#1E2761]/95 backdrop-blur-md text-center">
-                  <div className="w-14 h-14 rounded-full bg-[#FF5A36]/15 flex items-center justify-center border border-[#FF5A36]/30">
-                    <VideoOff size={26} className="text-[#FF5A36]" />
-                  </div>
-                  <span className="text-white text-xs font-medium max-w-xs">{mediaError}</span>
-                  <button type="button" onClick={handleRetryCamera} className="px-5 py-2 bg-[#FF5A36] hover:bg-[#E04826] text-white rounded-full text-xs font-bold transition-all shadow-md cursor-pointer">
-                    Retry Camera
-                  </button>
-                </div>
-              )}
-
-              {localStream && !mediaError && !isInitializing && (
-                <>
-                  <video
-                    ref={localVideoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className={`w-full h-full object-cover ${isVideoOff ? 'opacity-0 absolute inset-0 pointer-events-none' : ''}`}
-                    style={{ transform: prefs.mirrorVideo && !isScreenSharing ? 'scaleX(-1)' : 'none' }}
-                    onError={() => setMediaError('Camera stream interrupted.')}
-                  />
-                  {isVideoOff && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1E2761]">
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#FF5A36] text-white flex items-center justify-center border-4 border-[#151A44]/60 shadow-xl">
-                        <span className="text-3xl sm:text-4xl font-extrabold text-white">
-                          {(localStorage.getItem('username') || 'You')[0]?.toUpperCase()}
-                        </span>
-                      </div>
-                      <span className="mt-3 text-slate-300 text-xs font-semibold tracking-wide">Camera is off</span>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Hand Raised Banner */}
-              {isHandRaised && (
-                <div className="absolute top-4 left-4 bg-[#FF5A36] text-white px-3 py-1.5 rounded-full shadow-lg flex items-center space-x-1.5 text-xs font-bold animate-bounce z-20">
-                  <Hand size={14} className="fill-current" />
-                  <span>Hand Raised</span>
-                </div>
-              )}
-
-              {/* Name Pill in Bottom-Left */}
-              <div className="absolute bottom-4 left-4 bg-[#1E2761]/85 backdrop-blur-md text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full flex items-center space-x-2 border border-white/15 shadow-md z-10">
-                {isMuted && <MicOff size={13} className="text-[#FF5A36]" />}
-                <span>You{isHost ? ' (Host)' : ''}</span>
+          {activePinnedId && allParticipantsCount > 1 ? (
+            <div className="flex flex-col lg:flex-row gap-3 sm:gap-4 w-full h-full max-w-[1780px] mx-auto">
+              <div className="flex-1 min-h-0 flex items-center justify-center">
+                {activePinnedId === 'local'
+                  ? renderLocalTile(true, false)
+                  : renderRemoteTile(
+                      participants.find((p) => p.socketId === activePinnedId),
+                      true,
+                      false
+                    )}
               </div>
-            </motion.div>
-
-            {/* Remote Participants Video Tiles */}
-            <AnimatePresence>
-              {participants.map((participant) => {
-                const remoteStream = remoteStreams[participant.socketId];
-                return (
-                  <motion.div
-                    key={participant.socketId}
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
-                    className="bg-[#1E2761] rounded-2xl sm:rounded-3xl relative overflow-hidden flex items-center justify-center group border border-[#151A44] shadow-md aspect-video w-full h-full"
-                  >
-                    {remoteStream && participant.videoEnabled !== false ? (
-                      <RemoteVideoPlayer stream={remoteStream} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1E2761]">
-                        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#FF5A36] text-white flex items-center justify-center border-4 border-[#151A44]/60 shadow-xl">
-                          <span className="text-3xl sm:text-4xl text-white font-extrabold">
-                            {participant.username?.[0]?.toUpperCase() || 'U'}
-                          </span>
-                        </div>
-                        <span className="mt-3 text-slate-300 text-xs font-semibold tracking-wide">{participant.username || 'Participant'}</span>
-                      </div>
-                    )}
-                    
-                    {participant.handRaised && (
-                      <div className="absolute top-4 left-4 bg-[#FF5A36] text-white px-3 py-1.5 rounded-full shadow-lg flex items-center space-x-1.5 text-xs font-bold animate-bounce z-20">
-                        <Hand size={14} className="fill-current" />
-                        <span>Hand Raised</span>
-                      </div>
-                    )}
-
-                    <div className="absolute bottom-4 left-4 bg-[#1E2761]/85 backdrop-blur-md text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full flex items-center space-x-2 border border-white/15 shadow-md z-10">
-                      {participant.audioEnabled === false && <MicOff size={13} className="text-[#FF5A36]" />}
-                      <span>{participant.username || 'User'}{participant.isHost ? ' (Host)' : ''}</span>
-                    </div>
-
-                    {isHost && !participant.isHost && (
-                      <button
-                        type="button"
-                        onClick={() => handleKickUser(participant.socketId)}
-                        className="absolute top-4 right-4 bg-[#FF5A36] hover:bg-[#E04826] text-white p-2 rounded-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all border border-[#FF5A36] shadow-sm cursor-pointer flex items-center justify-center"
-                        title="Remove participant"
-                      >
-                        <ShieldBan size={16} />
-                      </button>
-                    )}
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-
-          </div>
+              <div className="lg:w-64 xl:w-72 flex lg:flex-col gap-3 overflow-auto custom-scrollbar shrink-0">
+                {activePinnedId !== 'local' && renderLocalTile(false, true)}
+                <AnimatePresence>
+                  {participants
+                    .filter((participant) => participant.socketId !== activePinnedId)
+                    .map((participant) => renderRemoteTile(participant, false, true))}
+                </AnimatePresence>
+              </div>
+            </div>
+          ) : (
+            <div className={`${getGridClass()} gap-3 sm:gap-4 w-full h-full max-w-[1780px] mx-auto`}>
+              {renderLocalTile(false, false)}
+              <AnimatePresence>
+                {participants.map((participant) => renderRemoteTile(participant, false, false))}
+              </AnimatePresence>
+            </div>
+          )}
         </main>
 
         {/* ========================================================
@@ -1327,10 +1550,21 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
            ======================================================== */}
         {isHost && waitingUsers.length > 0 && (
           <div className="absolute top-16 sm:top-20 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-80 bg-white shadow-xl backdrop-blur-2xl border border-[#E4E8EE] rounded-3xl p-5 text-[#1E2761]">
-            <h3 className="text-[#1E2761] font-bold mb-3 flex items-center text-sm tracking-wide">
-              <span className="bg-[#FF5A36] text-white text-xs px-2 py-0.5 rounded-full mr-2 font-bold">{waitingUsers.length}</span>
-              Waiting to Join
-            </h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-[#1E2761] font-bold flex items-center text-sm tracking-wide">
+                <span className="bg-[#FF5A36] text-white text-xs px-2 py-0.5 rounded-full mr-2 font-bold">{waitingUsers.length}</span>
+                Waiting to Join
+              </h3>
+              {waitingUsers.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleAdmitAll}
+                  className="text-[11px] font-bold text-[#FF5A36] hover:underline cursor-pointer"
+                >
+                  Admit All
+                </button>
+              )}
+            </div>
             <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1 custom-scrollbar">
               {waitingUsers.map((user) => (
                 <div key={user.socketId} className="flex items-center justify-between bg-[#F5F7FA] border border-[#E4E8EE] p-3 rounded-2xl">
@@ -1353,9 +1587,11 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
             BOTTOM FLOATING CONTROLS DOCK (Strict 60-30-10 Brand Identity)
            ======================================================== */}
         
-        {/* Bottom-Left: Meeting Info Pill */}
+        {/* Bottom-Left: Meeting Info & Live Duration Pill */}
         <div className="fixed bottom-4 sm:bottom-6 left-4 sm:left-6 z-30 hidden lg:flex items-center space-x-2.5 bg-white/95 backdrop-blur-xl border border-[#E4E8EE] px-4 py-2.5 rounded-full text-[#1E2761] shadow-md">
           <span className="text-xs sm:text-sm font-extrabold tracking-wide text-[#1E2761]">{currentTime}</span>
+          <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+          <span className="font-mono text-xs font-bold text-[#FF5A36]">{formatElapsedTime(elapsedSeconds)}</span>
           <span className="w-1 h-1 rounded-full bg-slate-300"></span>
           <span className="font-mono text-xs font-bold text-slate-600">{roomId}</span>
           <button
@@ -1474,7 +1710,10 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
               </AnimatePresence>
               <button
                 type="button"
-                onClick={() => setIsReactionsOpen((prev) => !prev)}
+                onClick={() => {
+                  setIsDevicesOpen(false);
+                  setIsReactionsOpen((prev) => !prev);
+                }}
                 className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                   isReactionsOpen
                     ? 'bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/30'
@@ -1483,6 +1722,105 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
                 title="Send reaction"
               >
                 <Smile size={19} />
+              </button>
+            </div>
+
+            {/* Live Device & Mirror Settings Popover */}
+            <div className="relative">
+              <AnimatePresence>
+                {isDevicesOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                    className="absolute bottom-14 right-0 sm:left-1/2 sm:-translate-x-1/2 w-72 bg-white text-[#1E2761] rounded-2xl p-4 shadow-2xl border border-[#E4E8EE] z-40 space-y-3 text-left"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#1E2761]">Audio & Camera</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsDevicesOpen(false)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-[#1E2761] cursor-pointer"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                        Microphone
+                      </label>
+                      <select
+                        value={selectedAudioId}
+                        onChange={(e) => switchMediaDevice('audio', e.target.value)}
+                        className="w-full bg-[#F5F7FA] rounded-xl px-3 py-2 text-xs font-semibold text-[#1E2761] outline-none"
+                      >
+                        {mediaDevices.audioInputs.length === 0 ? (
+                          <option value="">Default Microphone</option>
+                        ) : (
+                          mediaDevices.audioInputs.map((d, idx) => (
+                            <option key={d.deviceId || idx} value={d.deviceId}>
+                              {d.label || `Microphone ${idx + 1}`}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                        Camera
+                      </label>
+                      <select
+                        value={selectedVideoId}
+                        onChange={(e) => switchMediaDevice('video', e.target.value)}
+                        className="w-full bg-[#F5F7FA] rounded-xl px-3 py-2 text-xs font-semibold text-[#1E2761] outline-none"
+                      >
+                        {mediaDevices.videoInputs.length === 0 ? (
+                          <option value="">Default Camera</option>
+                        ) : (
+                          mediaDevices.videoInputs.map((d, idx) => (
+                            <option key={d.deviceId || idx} value={d.deviceId}>
+                              {d.label || `Camera ${idx + 1}`}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs font-semibold text-[#1E2761]">Mirror Self View</span>
+                      <button
+                        type="button"
+                        onClick={toggleMirrorVideo}
+                        className={`w-10 h-5 rounded-full relative transition-colors cursor-pointer ${
+                          prefs.mirrorVideo ? 'bg-[#FF5A36]' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${
+                            prefs.mirrorVideo ? 'right-0.5' : 'left-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReactionsOpen(false);
+                  setIsDevicesOpen((prev) => !prev);
+                }}
+                className={`hidden sm:flex w-11 h-11 sm:w-12 sm:h-12 rounded-full items-center justify-center transition-all cursor-pointer ${
+                  isDevicesOpen
+                    ? 'bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/30'
+                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
+                }`}
+                title="Switch microphone or camera"
+              >
+                <SlidersHorizontal size={18} />
               </button>
             </div>
 
@@ -1503,13 +1841,13 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
               className={`sm:hidden w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative ${
                 isChatOpen ? 'bg-[#FF5A36] text-white' : 'bg-white/10 text-white'
               }`} 
-              onClick={() => setIsChatOpen(!isChatOpen)}
+              onClick={openChatPanel}
               title="Toggle chat"
             >
               <MessageSquare size={18} />
-              {messages.length > 0 && !isChatOpen && (
+              {unreadCount > 0 && !isChatOpen && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#FF5A36] text-white rounded-full text-[9px] font-bold flex items-center justify-center border border-[#1E2761]">
-                  {messages.length > 9 ? '9+' : messages.length}
+                  {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </button>
@@ -1520,31 +1858,207 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
         {/* Bottom-Right: Quick Tray (Chat & Participants) */}
         <div className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-30 hidden sm:flex items-center space-x-2 bg-white/95 backdrop-blur-xl border border-[#E4E8EE] px-3 py-2 rounded-full text-[#1E2761] shadow-md">
           
-          {/* Chat Toggle with Notification Dot */}
+          {/* Chat Toggle with Unread Counter */}
           <button 
             type="button" 
-            onClick={() => setIsChatOpen(!isChatOpen)}
+            onClick={openChatPanel}
             className={`p-2.5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${
               isChatOpen ? 'bg-[#FF5A36] text-white' : 'hover:bg-[#F5F7FA] text-[#1E2761]'
             }`}
             title="Meeting Chat (C)"
           >
             <MessageSquare size={17} />
-            {messages.length > 0 && !isChatOpen && (
+            {unreadCount > 0 && !isChatOpen && (
               <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#FF5A36] text-white rounded-full text-[10px] font-bold flex items-center justify-center border border-white">
-                {messages.length > 9 ? '9+' : messages.length}
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
 
-          {/* Participant Count */}
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold text-[#1E2761] bg-[#F5F7FA] rounded-full border border-[#E4E8EE]">
-            <Users size={14} className="text-[#FF5A36]" />
+          {/* Interactive Participants Drawer Toggle */}
+          <button
+            type="button"
+            onClick={openParticipantsPanel}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold rounded-full border transition-all cursor-pointer ${
+              isParticipantsOpen
+                ? 'bg-[#1E2761] text-white border-[#1E2761]'
+                : 'text-[#1E2761] bg-[#F5F7FA] hover:bg-slate-200/70 border-[#E4E8EE]'
+            }`}
+            title="View participants"
+          >
+            <Users size={14} className={isParticipantsOpen ? 'text-[#FF5A36]' : 'text-[#FF5A36]'} />
             <span>{allParticipantsCount}</span>
-          </div>
+          </button>
 
         </div>
 
+      </div>
+
+      {/* ========================================================
+          PARTICIPANTS SIDEBAR: Live Roster & Host Moderation
+         ======================================================== */}
+      <div
+        className={`
+        fixed right-0 top-0 bottom-0 w-full sm:w-96 bg-white border-l border-[#E4E8EE] flex flex-col z-40 transition-transform duration-300 shadow-2xl text-[#1E2761]
+        ${isParticipantsOpen ? 'translate-x-0' : 'translate-x-full'}
+      `}
+      >
+        <div className="h-16 sm:h-20 flex items-center justify-between px-6 border-b border-[#E4E8EE] bg-transparent">
+          <div className="flex items-center space-x-2">
+            <Users size={18} className="text-[#FF5A36]" />
+            <span className="text-base font-bold text-[#1E2761] tracking-wide">
+              Participants ({allParticipantsCount})
+            </span>
+          </div>
+          <button
+            type="button"
+            className="text-slate-400 hover:text-[#1E2761] transition-colors p-2 rounded-xl hover:bg-[#F5F7FA] cursor-pointer flex items-center justify-center"
+            onClick={() => setIsParticipantsOpen(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 custom-scrollbar">
+          {isHost && waitingUsers.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#FF5A36]">
+                  Waiting Room ({waitingUsers.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAdmitAll}
+                  className="text-xs font-bold text-[#1E2761] hover:text-[#FF5A36] cursor-pointer"
+                >
+                  Admit All
+                </button>
+              </div>
+              <div className="space-y-2">
+                {waitingUsers.map((user) => (
+                  <div key={user.socketId} className="flex items-center justify-between bg-[#F5F7FA] p-3 rounded-2xl">
+                    <span className="text-xs font-bold text-[#1E2761] truncate pr-2">{user.username}</span>
+                    <div className="flex space-x-1.5">
+                      <button type="button" onClick={() => handleDeny(user.socketId)} className="p-1.5 text-[#FF5A36] bg-[#FF5A36]/10 hover:bg-[#FF5A36]/20 rounded-xl cursor-pointer" title="Decline">
+                        <X size={14} />
+                      </button>
+                      <button type="button" onClick={() => handleAdmit(user.socketId)} className="p-1.5 text-white bg-[#1E2761] hover:bg-[#151A44] rounded-xl cursor-pointer" title="Admit">
+                        <Check size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                In This Meeting
+              </span>
+              {isHost && participants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMuteAll}
+                  className="text-xs font-bold text-[#FF5A36] hover:underline cursor-pointer"
+                >
+                  Mute All
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between bg-[#F5F7FA] p-3 rounded-2xl">
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#1E2761] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {(localStorage.getItem('username') || 'Y')[0]?.toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#1E2761] truncate">
+                      {localStorage.getItem('username') || 'You'} (You)
+                    </p>
+                    <p className="text-[10px] text-slate-500 font-semibold">
+                      {isHost ? 'Host' : 'Participant'}
+                      {isLocalSpeaking && !isMuted ? ' · Speaking' : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-1.5 shrink-0">
+                  {isHandRaised && <Hand size={14} className="text-[#FF5A36]" />}
+                  <span className="p-1.5 rounded-lg bg-white text-[#1E2761]">
+                    {isMuted ? <MicOff size={13} className="text-[#FF5A36]" /> : <Mic size={13} />}
+                  </span>
+                  <span className="p-1.5 rounded-lg bg-white text-[#1E2761]">
+                    {isVideoOff ? <VideoOff size={13} className="text-[#FF5A36]" /> : <Video size={13} />}
+                  </span>
+                </div>
+              </div>
+
+              {sortedParticipants.map((participant) => {
+                const isSpeaking = Boolean(remoteStreams[participant.socketId]) && Boolean(speakingPeers[participant.socketId]) && participant.audioEnabled !== false;
+                const isPinned = activePinnedId === participant.socketId;
+                return (
+                  <div key={participant.socketId} className="flex items-center justify-between bg-[#F5F7FA] p-3 rounded-2xl">
+                    <div className="flex items-center space-x-3 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-[#FF5A36] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                        {participant.username?.[0]?.toUpperCase() || 'U'}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#1E2761] truncate">
+                          {participant.username || 'User'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-semibold">
+                          {participant.isHost ? 'Host' : 'Participant'}
+                          {isSpeaking ? ' · Speaking' : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-1 shrink-0">
+                      {participant.handRaised && <Hand size={14} className="text-[#FF5A36] mr-1" />}
+                      <button
+                        type="button"
+                        onClick={() => togglePinTile(participant.socketId)}
+                        className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                          isPinned ? 'bg-[#FF5A36] text-white' : 'bg-white text-[#1E2761] hover:text-[#FF5A36]'
+                        }`}
+                        title={isPinned ? 'Unpin' : 'Pin'}
+                      >
+                        {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
+                      </button>
+
+                      {isHost && !participant.isHost ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleMuteParticipant(participant.socketId, participant.username)}
+                            className="p-1.5 rounded-lg bg-white text-[#1E2761] hover:text-[#FF5A36] cursor-pointer"
+                            title="Mute participant"
+                          >
+                            <MicOff size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleKickUser(participant.socketId)}
+                            className="p-1.5 rounded-lg bg-white text-slate-400 hover:text-[#FF5A36] cursor-pointer"
+                            title="Remove participant"
+                          >
+                            <ShieldBan size={13} />
+                          </button>
+                        </>
+                      ) : (
+                        <span className="p-1.5 rounded-lg bg-white text-[#1E2761]">
+                          {participant.audioEnabled === false ? <MicOff size={13} className="text-[#FF5A36]" /> : <Mic size={13} />}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* ========================================================
@@ -1574,7 +2088,7 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
         {/* Chat Security Notice */}
         <div className="bg-[#FF5A36]/10 px-6 py-3 text-xs text-[#FF5A36] border-b border-[#FF5A36]/20 font-semibold flex items-center space-x-2">
           <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A36] shrink-0"></span>
-          <span>Messages are encrypted and deleted when the meeting ends.</span>
+          <span>Real-time encrypted chat · transcripts stay synced with this room.</span>
         </div>
 
         {/* Messages Stream */}
