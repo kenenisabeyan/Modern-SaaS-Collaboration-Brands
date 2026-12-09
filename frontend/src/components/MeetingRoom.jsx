@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../socket.js';
-import { Mic, MicOff, Video, VideoOff, PhoneOff, MessageSquare, Send, Users, X, Copy, Check, MonitorUp, ShieldBan, Hand, Smile } from 'lucide-react';
+import {
+  Mic, MicOff, Video, VideoOff, PhoneOff, MessageSquare, Send, Users,
+  X, Copy, Check, MonitorUp, ShieldBan, Hand, Smile, Pin, PinOff,
+  SlidersHorizontal
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { readMeetingPreferences, playJoinChime, playChatChime } from '../utils/preferences.js';
+import api from '../services/api.js';
+import {
+  readMeetingPreferences,
+  saveBoolPreference,
+  readSavedDevices,
+  savePreferredDevice,
+  formatElapsedTime,
+  createVoiceActivityMonitor,
+  playJoinChime,
+  playChatChime,
+} from '../utils/preferences.js';
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -55,10 +69,15 @@ function normalizeParticipants(list, selfSocketId) {
 }
 
 export default function MeetingRoom({ onLeave, roomId, notify }) {
-  const [prefs] = useState(readMeetingPreferences);
+  const [prefs, setPrefs] = useState(readMeetingPreferences);
   const [isMuted, setIsMuted] = useState(prefs.muteMicDefault);
   const [isVideoOff, setIsVideoOff] = useState(prefs.muteCamDefault);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
+  const [isDevicesOpen, setIsDevicesOpen] = useState(false);
+  const [pinnedTileId, setPinnedTileId] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [isReactionsOpen, setIsReactionsOpen] = useState(false);
@@ -70,6 +89,11 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   const [localStream, setLocalStream] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [remoteStreams, setRemoteStreams] = useState({});
+  const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
+  const [speakingPeers, setSpeakingPeers] = useState({});
+  const [mediaDevices, setMediaDevices] = useState({ audioInputs: [], videoInputs: [] });
+  const [selectedAudioId, setSelectedAudioId] = useState(() => readSavedDevices().audioDeviceId);
+  const [selectedVideoId, setSelectedVideoId] = useState(() => readSavedDevices().videoDeviceId);
   const [mediaError, setMediaError] = useState('');
   const [isInitializing, setIsInitializing] = useState(false);
   const [isJoining, setIsJoining] = useState(true);
@@ -89,6 +113,9 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   const acquireMediaRef = useRef(null);
   const participantsRef = useRef([]);
   const prefsRef = useRef(prefs);
+  const isChatOpenRef = useRef(isChatOpen);
+  const historyLoadedRef = useRef(false);
+  const speakerMonitorsRef = useRef({});
   const reactionTimersRef = useRef([]);
   const hotkeyActionsRef = useRef({});
 
@@ -101,6 +128,10 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   }, [prefs]);
 
   useEffect(() => {
+    isChatOpenRef.current = isChatOpen;
+  }, [isChatOpen]);
+
+  useEffect(() => {
     const updateTime = () => {
       const now = new Date();
       setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
@@ -110,6 +141,78 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     const interval = setInterval(updateTime, 60000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (isJoining || isWaiting || joinDenied || roomNotFound) return undefined;
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isJoining, isWaiting, joinDenied, roomNotFound]);
+
+  useEffect(() => {
+    const refreshDevices = async () => {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        setMediaDevices({
+          audioInputs: list.filter((d) => d.kind === 'audioinput'),
+          videoInputs: list.filter((d) => d.kind === 'videoinput'),
+        });
+      } catch {
+        // Ignore device enumeration errors
+      }
+    };
+    refreshDevices();
+    navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.('devicechange', refreshDevices);
+    };
+  }, [localStream]);
+
+  useEffect(() => {
+    if (!localStream || isMuted) {
+      return undefined;
+    }
+    const stopMonitor = createVoiceActivityMonitor(localStream, setIsLocalSpeaking);
+    return () => {
+      stopMonitor();
+      setIsLocalSpeaking(false);
+    };
+  }, [localStream, isMuted]);
+
+  useEffect(() => {
+    const monitors = speakerMonitorsRef.current;
+    const activeIds = new Set(Object.keys(remoteStreams));
+
+    Object.keys(monitors).forEach((id) => {
+      if (!activeIds.has(id)) {
+        monitors[id]?.stop();
+        delete monitors[id];
+        setSpeakingPeers((prev) => {
+          if (!(id in prev)) return prev;
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+    });
+
+    activeIds.forEach((socketId) => {
+      const stream = remoteStreams[socketId];
+      if (!stream || monitors[socketId]?.stream === stream) return;
+      monitors[socketId]?.stop();
+      const stop = createVoiceActivityMonitor(stream, (speaking) => {
+        setSpeakingPeers((prev) => (prev[socketId] === speaking ? prev : { ...prev, [socketId]: speaking }));
+      });
+      monitors[socketId] = { stream, stop };
+    });
+
+    return () => {
+      Object.values(speakerMonitorsRef.current).forEach((entry) => entry?.stop());
+      speakerMonitorsRef.current = {};
+    };
+  }, [remoteStreams]);
 
   useEffect(() => {
     if (!roomId) return undefined;
