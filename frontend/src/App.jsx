@@ -187,6 +187,14 @@ function App() {
 
   return (
     <div className={`min-h-screen flex flex-col font-sans relative overflow-x-hidden ${isDashboardMode ? 'bg-[#F5F7FA]' : 'bg-[#1E2761]'} text-[#1E2761]`}>
+      {showHeaderFooter && (
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#1E2761] focus:text-white focus:font-bold focus:text-xs focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+      )}
       <ParticleBackground />
       {showHeaderFooter && <ScrollEnhancer />}
       

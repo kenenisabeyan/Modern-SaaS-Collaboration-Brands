@@ -51,12 +51,12 @@ export default function HeroVideos({ className = '' }) {
         {!hasError ? (
           <video
             ref={videoRef}
-            src="/videos/hero-video.mp4"
+            src="/videos/hero-h264.mp4"
             autoPlay
             loop
             muted={isMuted}
             playsInline
-            preload="auto"
+            preload="metadata"
             aria-label="CoVideo encrypted video meetings and live masterclasses preview"
             onError={() => {
               console.warn('[HeroVideos] Video loading failed');
