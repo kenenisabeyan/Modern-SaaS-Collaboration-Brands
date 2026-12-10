@@ -1,0 +1,35 @@
+{
+  "name": "CoVideo — Next-Gen Video Meetings & Masterclasses",
+  "short_name": "CoVideo",
+  "description": "Launch instant, encrypted video rooms with ultra-low latency, 1080p clarity, interactive whiteboard, and real-time chat.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FEFEFE",
+  "theme_color": "#1E2761",
+  "orientation": "any",
+  "categories": ["business", "communication", "education", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg?v=3",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-32x32.png?v=3",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png?v=3",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.png?v=3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
