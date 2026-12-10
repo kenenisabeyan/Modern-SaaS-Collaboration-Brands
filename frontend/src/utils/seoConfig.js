@@ -270,7 +270,7 @@ export function buildStructuredData(viewKey, roomId) {
 
   const graph = [organization, website, softwareApp];
 
-  if (viewKey !== 'dashboard' && viewKey !== 'meeting') {
+  if (seo.indexable && viewKey !== 'dashboard') {
     graph.push({
       '@type': 'BreadcrumbList',
       itemListElement: [
