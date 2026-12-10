@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { scrollSection, scrollStagger, scrollItem, viewportConfig } from '../utils/animations.js';
+import { pathForView } from '../routeUtils.js';
 import { 
   Shield, Zap, Globe, Users, 
   Cpu, Lock, ArrowRight, 
@@ -126,7 +127,7 @@ export default function About({ onNavigate, initialSection }) {
 
   return (
     <div className="min-h-screen bg-white text-[#1E2761] font-sans overflow-hidden relative">
-      <main className="pt-20 sm:pt-24 lg:pt-28 pb-0 relative z-10 w-full">
+      <main id="main-content" className="pt-20 sm:pt-24 lg:pt-28 pb-0 relative z-10 w-full">
         
         {/* ========================================================
             1. HERO SECTION: THE MISSION & NORTH STAR
@@ -455,12 +456,17 @@ export default function About({ onNavigate, initialSection }) {
                 <span>Launch Instant Room</span>
                 <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
               </button>
-              <button 
-                onClick={() => onNavigate('features')}
-                className="bg-white hover:bg-slate-50 text-[#1E2761] border-0 px-8 py-4 rounded-full font-bold text-base transition-all cursor-pointer shadow-sm hover:shadow-md"
+              <a
+                href={pathForView('features')}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  onNavigate('features');
+                }}
+                className="bg-white hover:bg-slate-50 text-[#1E2761] border-0 px-8 py-4 rounded-full font-bold text-base transition-all cursor-pointer shadow-sm hover:shadow-md inline-flex items-center justify-center"
               >
                 Explore All Features
-              </button>
+              </a>
             </div>
           </div>
         </motion.section>

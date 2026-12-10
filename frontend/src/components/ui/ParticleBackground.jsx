@@ -4,10 +4,19 @@ export default function ParticleBackground() {
   const canvasRef = useRef(null);
 
   useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return undefined;
+
     const canvas = canvasRef.current;
+    if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
-    let animationFrameId;
-    let particles = [];
+    if (!ctx) return undefined;
+
+    let animationFrameId = null;
+    let isHidden = document.hidden;
+    const particles = [];
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -47,23 +56,27 @@ export default function ParticleBackground() {
       }
     }
 
-    for (let i = 0; i < 70; i++) {
+    const count = window.innerWidth < 768 ? 28 : 55;
+    for (let i = 0; i < count; i++) {
       particles.push(new Particle());
     }
 
     const animate = () => {
+      if (isHidden) {
+        animationFrameId = null;
+        return;
+      }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      // Draw lines between close particles
+
       for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
           const dx = particles[i].x - particles[j].x;
           const dy = particles[i].y - particles[j].y;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          
+
           if (dist < 100) {
             ctx.beginPath();
-            ctx.strokeStyle = `rgba(30, 39, 97, ${0.08 * (1 - dist/100)})`;
+            ctx.strokeStyle = `rgba(30, 39, 97, ${0.08 * (1 - dist / 100)})`;
             ctx.lineWidth = 0.5;
             ctx.moveTo(particles[i].x, particles[i].y);
             ctx.lineTo(particles[j].x, particles[j].y);
@@ -79,17 +92,27 @@ export default function ParticleBackground() {
       animationFrameId = requestAnimationFrame(animate);
     };
 
+    const handleVisibility = () => {
+      isHidden = document.hidden;
+      if (!isHidden && animationFrameId === null) {
+        animate();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     animate();
 
     return () => {
       window.removeEventListener('resize', resize);
-      cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     };
   }, []);
 
   return (
     <canvas
       ref={canvasRef}
+      aria-hidden="true"
       className="fixed inset-0 pointer-events-none z-0 opacity-50"
       style={{ mixBlendMode: 'screen' }}
     />

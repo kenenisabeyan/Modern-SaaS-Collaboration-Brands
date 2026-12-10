@@ -1,0 +1,4 @@
+Contact: mailto:solutions@covideo.com
+Expires: 2027-12-10T00:00:00Z
+Preferred-Languages: en
+Canonical: https://covideo.vercel.app/.well-known/security.txt

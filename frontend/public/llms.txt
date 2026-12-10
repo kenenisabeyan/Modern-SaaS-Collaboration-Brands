@@ -1,0 +1,24 @@
+# CoVideo
+
+> Browser-native encrypted video meetings, live interactive masterclasses, screen sharing, and real-time chat with zero downloads.
+
+## Overview
+CoVideo enables educators, product teams, creators, and organizations to launch instant, end-to-end encrypted (`DTLS-SRTP` / `AES-256`) 1080p WebRTC video rooms directly in modern browsers (Chrome, Edge, Safari, Firefox) without plugins or client downloads.
+
+## Core Pages
+- [Home](https://covideo.vercel.app/): Launch instant encrypted rooms, preview live platform statistics, and join via invite code.
+- [Features](https://covideo.vercel.app/features): WebRTC Ultra HD video, sub-50ms audio latency, 60fps screen sharing, real-time room chat, waiting room admission controls, and adaptive bitrate streaming.
+- [How It Works](https://covideo.vercel.app/how-it-works): 4-step workflow from account creation to instant browser-native hosting.
+- [Pricing](https://covideo.vercel.app/pricing):
+  - **Free**: `$0` forever for up to 10 simultaneous participants with 1080p HD video, screen share, and live chat.
+  - **Pro**: `$29/mo` monthly (`$24/mo` billed annually, 20% savings) supporting up to 100 participants and encrypted cloud recording vaults.
+  - **Enterprise**: `$99/mo` monthly (`$89/mo` billed annually) supporting 1,000+ simultaneous attendees and dedicated organizational support.
+- [FAQ & Help](https://covideo.vercel.app/faq): Answers on billing, participant limits, privacy encryption, screen sharing, whiteboard roadmap, and browser compatibility.
+- [About CoVideo](https://covideo.vercel.app/about): Engineering philosophy, WebRTC mesh architecture, privacy by design, and community impact.
+- [Contact Solutions](https://covideo.vercel.app/contact): Enterprise seminar deployments and technical inquiries via `solutions@covideo.com`.
+
+## Discovery & Machine-Readable Endpoints
+- [XML Sitemap (Images & Video)](https://covideo.vercel.app/sitemap.xml)
+- [Robots Policy](https://covideo.vercel.app/robots.txt)
+- [Web App Manifest](https://covideo.vercel.app/site.webmanifest)
+- [oEmbed JSON API](https://covideo.vercel.app/api/oembed?url=https%3A%2F%2Fcovideo.vercel.app%2F&format=json)

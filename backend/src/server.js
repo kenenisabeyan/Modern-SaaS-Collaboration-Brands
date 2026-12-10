@@ -67,11 +67,21 @@ app.use(express.urlencoded({ extended: true }));
 
 // Health check endpoint
 app.get('/health', (req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.json({ success: true, message: 'Server is running' });
 });
 
-// API routes
-app.use('/api', routes);
+// Prevent search engines from indexing JSON API endpoints
+app.use('/api', (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+}, routes);
+
+if (!canServeFrontend) {
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').send('User-agent: *\nDisallow: /\n');
+  });
+}
 
 // Socket.IO connection handling
 setupSocketHandlers(io);
