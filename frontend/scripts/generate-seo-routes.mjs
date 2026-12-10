@@ -82,6 +82,13 @@ function renderRouteHtml(templateHtml, viewKey) {
     /<meta\s+name="description"[\s\S]*?>/i,
     `<meta name="description" content="${escapeAttr(seo.description)}" />`
   );
+  if (seo.keywords) {
+    out = replaceTag(
+      out,
+      /<meta\s+name="keywords"[\s\S]*?>/i,
+      `<meta name="keywords" content="${escapeAttr(seo.keywords)}" />`
+    );
+  }
   out = replaceTag(
     out,
     /<meta\s+name="robots"[\s\S]*?>/i,

@@ -86,8 +86,13 @@ export default function Auth({ onNavigate }) {
       <div className="w-full max-w-md p-6 sm:p-10 bg-white rounded-3xl border border-[#E4E8EE] shadow-[0_10px_35px_rgba(30,39,97,0.05)] flex flex-col items-center space-y-6 sm:space-y-7 z-10 relative">
         
         {/* Top Logo (Clickable to Home) */}
-        <div 
-          onClick={() => onNavigate('dashboard')} 
+        <a
+          href="/"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onNavigate('dashboard');
+          }}
           className="flex flex-col items-center cursor-pointer select-none group space-y-3"
           title="Return to Home"
         >
@@ -106,7 +111,7 @@ export default function Auth({ onNavigate }) {
               {isLogin ? 'Sign in to manage and join masterclasses' : 'Create an account to host unlimited sessions'}
             </p>
           </div>
-        </div>
+        </a>
         
         <form onSubmit={handleSubmit} className="w-full space-y-4 sm:space-y-5">
           {error && (

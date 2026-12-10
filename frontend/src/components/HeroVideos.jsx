@@ -57,6 +57,7 @@ export default function HeroVideos({ className = '' }) {
             muted={isMuted}
             playsInline
             preload="auto"
+            aria-label="CoVideo encrypted video meetings and live masterclasses preview"
             onError={() => {
               console.warn('[HeroVideos] Video loading failed');
               setHasError(true);

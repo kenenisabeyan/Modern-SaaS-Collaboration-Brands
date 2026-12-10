@@ -554,7 +554,7 @@ export default function Dashboard({ onNavigate, onJoinRoom, notify }) {
                 <div className="flex items-center gap-3.5">
                   <div className="w-11 h-11 rounded-full bg-[#FF5A36] flex items-center justify-center font-bold text-white text-base">K</div>
                   <div>
-                    <h4 className="text-[#1E2761] font-bold text-sm">Kenenisa Beyan</h4>
+                    <h3 className="text-[#1E2761] font-bold text-sm">Kenenisa Beyan</h3>
                     <p className="text-slate-500 text-xs">Lead Designer, StudioX</p>
                   </div>
                 </div>
@@ -572,7 +572,7 @@ export default function Dashboard({ onNavigate, onJoinRoom, notify }) {
                 <div className="flex items-center gap-3.5">
                   <div className="w-11 h-11 rounded-full bg-[#1E2761] flex items-center justify-center font-bold text-white text-base">Y</div>
                   <div>
-                    <h4 className="text-[#1E2761] font-bold text-sm">Yerosan Girma</h4>
+                    <h3 className="text-[#1E2761] font-bold text-sm">Yerosan Girma</h3>
                     <p className="text-slate-500 text-xs">Executive Coach</p>
                   </div>
                 </div>
@@ -590,7 +590,7 @@ export default function Dashboard({ onNavigate, onJoinRoom, notify }) {
                 <div className="flex items-center gap-3.5">
                   <div className="w-11 h-11 rounded-full bg-[#1E2761] flex items-center justify-center font-bold text-white text-base">D</div>
                   <div>
-                    <h4 className="text-[#1E2761] font-bold text-sm">Dagin A.</h4>
+                    <h3 className="text-[#1E2761] font-bold text-sm">Dagin A.</h3>
                     <p className="text-slate-500 text-xs">CTO, TechFlow</p>
                   </div>
                 </div>
@@ -612,6 +612,7 @@ export default function Dashboard({ onNavigate, onJoinRoom, notify }) {
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto border border-[#E4E8EE]">
             <button 
               onClick={() => setShowInfoModal(false)}
+              aria-label="Close modal"
               className="absolute top-5 right-5 text-slate-400 hover:text-[#1E2761] p-2 rounded-full hover:bg-[#F5F7FA] transition-colors cursor-pointer flex items-center justify-center"
             >
               <X size={22} />

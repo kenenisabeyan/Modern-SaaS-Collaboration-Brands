@@ -11,6 +11,8 @@ export const VIEW_SEO = {
     title: 'CoVideo — Next-Gen Video Meetings & Masterclasses',
     description:
       'Launch instant, encrypted video rooms with ultra-low latency, 1080p clarity, interactive canvas, and real-time chat. Zero downloads. Zero limits.',
+    keywords:
+      'CoVideo, video meetings, live masterclasses, WebRTC video conferencing, interactive whiteboard, encrypted video rooms, virtual seminars',
     path: '/',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_IMAGE_URL,
@@ -24,6 +26,8 @@ export const VIEW_SEO = {
     title: 'Features — CoVideo | Real-Time Video, Whiteboard & Live Chat',
     description:
       'Explore CoVideo WebRTC HD video rooms, real-time collaborative canvas, low-latency screen sharing, DTLS-SRTP encryption, and instant invite links.',
+    keywords:
+      'CoVideo features, WebRTC HD video, screen sharing, waiting room host controls, live chat, DTLS-SRTP encryption',
     path: '/features',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_FEATURES_IMAGE_URL,
@@ -36,6 +40,8 @@ export const VIEW_SEO = {
     title: 'How It Works — CoVideo | Start Live Meetings in 4 Steps',
     description:
       'Create an account, generate an instant encrypted meeting room, share your invite link, and collaborate live in 1080p right in your browser.',
+    keywords:
+      'how CoVideo works, instant meeting link, browser video conferencing steps, host online masterclass',
     path: '/how-it-works',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_FEATURES_IMAGE_URL,
@@ -48,6 +54,8 @@ export const VIEW_SEO = {
     title: 'Pricing — CoVideo | Free, Pro & Enterprise Plans',
     description:
       'Compare CoVideo Free ($0 forever up to 10 participants), Pro ($24/mo billed annually), and Enterprise plans with AES-256 encryption and live analytics.',
+    keywords:
+      'CoVideo pricing, free video meeting plan, Pro webinar pricing, enterprise virtual masterclass platform',
     path: '/pricing',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_PRICING_IMAGE_URL,
@@ -60,6 +68,8 @@ export const VIEW_SEO = {
     title: 'FAQ & Help — CoVideo',
     description:
       'Answers on CoVideo pricing tiers, room capacity, browser compatibility, screen sharing, recording vaults, and AES-256 end-to-end encryption.',
+    keywords:
+      'CoVideo FAQ, video conferencing help, encrypted seminar rooms, browser support WebRTC, participant limits',
     path: '/faq',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_PRICING_IMAGE_URL,
@@ -72,6 +82,8 @@ export const VIEW_SEO = {
     title: 'About CoVideo — Browser-Native Interactive Masterclasses',
     description:
       'Learn about CoVideo engineering, deterministic WebRTC sub-50ms architecture, DTLS-SRTP privacy by design, and modern education & team workflows.',
+    keywords:
+      'about CoVideo, WebRTC architecture, zero-download video meetings, privacy-first webinar software',
     path: '/about',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_IMAGE_URL,
@@ -84,6 +96,7 @@ export const VIEW_SEO = {
     title: 'Contact Solutions — CoVideo',
     description:
       'Reach the CoVideo solutions team at solutions@covideo.com for enterprise seminar deployments, custom room capacities, and technical support.',
+    keywords: 'contact CoVideo, CoVideo enterprise support, solutions@covideo.com, custom seminar rooms',
     path: '/contact',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     ogImage: OG_IMAGE_URL,
@@ -138,6 +151,8 @@ export const PRICING_OFFERS = [
     name: 'Free Plan',
     price: '0',
     priceCurrency: 'USD',
+    availability: 'https://schema.org/OnlineOnly',
+    url: `${BASE_URL}/pricing`,
     description: '100% free forever for up to 10 participants per room with real-time chat and screen sharing.',
   },
   {
@@ -145,6 +160,8 @@ export const PRICING_OFFERS = [
     name: 'Pro Plan (Monthly)',
     price: '29',
     priceCurrency: 'USD',
+    availability: 'https://schema.org/OnlineOnly',
+    url: `${BASE_URL}/pricing`,
     description: 'Expanded capacity for professional hosts, live masterclasses, and cloud recordings.',
   },
   {
@@ -152,6 +169,8 @@ export const PRICING_OFFERS = [
     name: 'Pro Plan (Annual)',
     price: '24',
     priceCurrency: 'USD',
+    availability: 'https://schema.org/OnlineOnly',
+    url: `${BASE_URL}/pricing`,
     description: '20% annual savings for high-frequency hosts and educators.',
   },
   {
@@ -159,36 +178,101 @@ export const PRICING_OFFERS = [
     name: 'Enterprise Plan (Monthly)',
     price: '99',
     priceCurrency: 'USD',
+    availability: 'https://schema.org/OnlineOnly',
+    url: `${BASE_URL}/pricing`,
     description: 'Large organizational seminar rooms supporting up to 1,000+ simultaneous participants.',
   },
 ];
 
-export const FAQ_ITEMS = [
+export const FAQ_GROUPS = [
   {
-    q: 'Is the platform really free?',
-    a: 'Yes! Our core platform is 100% free forever for up to 10 participants. You only pay if you need advanced features or larger room capacities.',
+    category: 'Pricing & Billing',
+    questions: [
+      {
+        q: 'Is the platform really free?',
+        a: 'Yes! Our core platform is 100% free forever for up to 10 participants. You only pay if you need advanced features or larger room capacities.',
+      },
+      {
+        q: 'Can I cancel my paid subscription at any time?',
+        a: "Absolutely. We don't believe in lock-in contracts. You can downgrade or cancel your subscription directly from your billing dashboard.",
+      },
+      {
+        q: 'Do you offer annual discounts?',
+        a: 'Yes, you save 20% on all premium plans when you choose annual billing instead of monthly.',
+      },
+    ],
   },
   {
-    q: 'How do I create an instant meeting room?',
-    a: "Simply log into your dashboard and click 'Create Instant Room'. A unique, secure link will be generated instantly that you can share with your participants.",
+    category: 'Meetings & Limits',
+    questions: [
+      {
+        q: 'How do I create an instant meeting room?',
+        a: "Simply log into your dashboard and click 'Create Instant Room'. A unique, secure link will be generated instantly that you can share with your participants.",
+      },
+      {
+        q: 'Is there a limit on how many people can join?',
+        a: 'Our free plan supports up to 10 participants. For larger masterclasses, our Pro and Enterprise plans support 100 to 1,000+ simultaneous participants.',
+      },
+      {
+        q: 'Can participants join without an account?',
+        a: 'Yes! Your guests simply click the link you share and they can join the session directly from their browser without downloading any software or creating an account.',
+      },
+    ],
   },
   {
-    q: 'Is there a limit on how many people can join?',
-    a: 'Our free plan supports up to 10 participants. For larger masterclasses, our Pro and Enterprise plans support 100 to 1,000+ simultaneous participants.',
+    category: 'Security & Privacy',
+    questions: [
+      {
+        q: 'Is my meeting data encrypted?',
+        a: 'Yes, all audio, video, and text chat streams are protected by industry-standard AES-256 end-to-end encryption.',
+      },
+      {
+        q: 'How can I prevent uninvited guests?',
+        a: 'Hosts have access to a robust waiting room feature. You can screen participants before admitting them or lock the room once everyone has arrived.',
+      },
+      {
+        q: 'Are meeting recordings secure?',
+        a: 'Cloud recordings are stored in encrypted vaults. Only the host can access, download, or share the recording links.',
+      },
+    ],
   },
   {
-    q: 'Can participants join without an account?',
-    a: 'Yes! Your guests simply click the link you share and join the session directly from their browser without downloading software or creating an account.',
+    category: 'Collaboration Tools',
+    questions: [
+      {
+        q: 'Can I share my screen?',
+        a: 'Yes, you can share your entire desktop, specific application windows, or single browser tabs with zero latency.',
+      },
+      {
+        q: 'Is there a whiteboard feature?',
+        a: 'We are actively developing a collaborative whiteboard feature that will be rolled out to all users in the next major update.',
+      },
+      {
+        q: 'Can I share files in the chat?',
+        a: 'Currently, you can share links to files in the real-time chat. Direct file uploading is available on Pro and Enterprise tiers.',
+      },
+    ],
   },
   {
-    q: 'Is my meeting data encrypted?',
-    a: 'Yes, all audio, video, and text chat streams are protected by industry-standard DTLS-SRTP and AES-256 encryption.',
-  },
-  {
-    q: 'What browsers are supported?',
-    a: 'CoVideo works seamlessly on Chrome, Edge, Safari, and Firefox with zero plugins required.',
+    category: 'Technical Support',
+    questions: [
+      {
+        q: 'What browsers are supported?',
+        a: 'CoVideo works flawlessly on all modern browsers including Chrome, Edge, Safari, and Firefox. No plugins required.',
+      },
+      {
+        q: 'Why is my camera not working?',
+        a: 'Ensure that your browser has permission to access your camera and microphone. You can reset these permissions by clicking the lock icon next to the URL bar.',
+      },
+      {
+        q: 'How do I contact support or report an issue?',
+        a: "Reach out directly to our solutions and support team via the Contact section below, and we'll assist you promptly.",
+      },
+    ],
   },
 ];
+
+export const FAQ_ITEMS = FAQ_GROUPS.flatMap((group) => group.questions);
 
 export const HOW_TO_STEPS = [
   {
@@ -206,6 +290,24 @@ export const HOW_TO_STEPS = [
   {
     name: 'Present and Engage',
     text: 'Share your screen, chat with students in real time, and record key insights smoothly.',
+  },
+];
+
+export const REVIEW_ITEMS = [
+  {
+    author: 'Kenenisa Beyan',
+    role: 'Lead Designer, StudioX',
+    body: "CoVideo completely changed how I host my design masterclasses. The UI is gorgeous, and my students love that they don't have to download any software.",
+  },
+  {
+    author: 'Yerosan Girma',
+    role: 'Executive Coach',
+    body: 'The waiting room feature is perfect for managing my 1-on-1 coaching sessions. The video quality has been incredibly stable even on lower bandwidths.',
+  },
+  {
+    author: 'Dagin A.',
+    role: 'CTO, TechFlow',
+    body: "We moved our entire remote engineering team over to CoVideo for our daily standups. It's fast, free, and secure. What more could you ask for?",
   },
 ];
 
@@ -263,6 +365,28 @@ export function buildStructuredData(viewKey, roomId) {
     description:
       'Browser-native encrypted video meetings, interactive masterclasses, real-time collaborative whiteboard, and live chat with zero downloads.',
     offers: PRICING_OFFERS,
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: '5.0',
+      ratingCount: String(REVIEW_ITEMS.length),
+      bestRating: '5',
+      worstRating: '1',
+    },
+    review: REVIEW_ITEMS.map((item) => ({
+      '@type': 'Review',
+      author: {
+        '@type': 'Person',
+        name: item.author,
+        jobTitle: item.role,
+      },
+      reviewRating: {
+        '@type': 'Rating',
+        ratingValue: '5',
+        bestRating: '5',
+        worstRating: '1',
+      },
+      reviewBody: item.body,
+    })),
     subjectOf: {
       '@type': 'VideoObject',
       name: 'CoVideo Live Masterclasses & Video Meetings Walkthrough',

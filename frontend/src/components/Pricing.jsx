@@ -6,6 +6,7 @@ import {
   Video, DollarSign, Users, Wrench, Search, Mail
 } from 'lucide-react';
 import api from '../services/api.js';
+import { FAQ_GROUPS } from '../utils/seoConfig.js';
 
 const fadeIn = {
   hidden: { opacity: 0, y: 20 },
@@ -22,53 +23,18 @@ const staggerContainer = {
   }
 };
 
-const faqData = [
-  {
-    category: "Pricing & Billing",
-    icon: <DollarSign size={20} className="text-[#FF5A36]" />,
-    questions: [
-      { q: "Is the platform really free?", a: "Yes! Our core platform is 100% free forever for up to 10 participants. You only pay if you need advanced features or larger room capacities." },
-      { q: "Can I cancel my paid subscription at any time?", a: "Absolutely. We don't believe in lock-in contracts. You can downgrade or cancel your subscription directly from your billing dashboard." },
-      { q: "Do you offer annual discounts?", a: "Yes, you save 20% on all premium plans when you choose annual billing instead of monthly." }
-    ]
-  },
-  {
-    category: "Meetings & Limits",
-    icon: <Video size={20} className="text-[#1E2761]" />,
-    questions: [
-      { q: "How do I create an instant meeting room?", a: "Simply log into your dashboard and click 'Create Instant Room'. A unique, secure link will be generated instantly that you can share with your participants." },
-      { q: "Is there a limit on how many people can join?", a: "Our free plan supports up to 10 participants. For larger masterclasses, our Pro and Enterprise plans support 100 to 1,000+ simultaneous participants." },
-      { q: "Can participants join without an account?", a: "Yes! Your guests simply click the link you share and they can join the session directly from their browser without downloading any software or creating an account." }
-    ]
-  },
-  {
-    category: "Security & Privacy",
-    icon: <Shield size={20} className="text-[#FF5A36]" />,
-    questions: [
-      { q: "Is my meeting data encrypted?", a: "Yes, all audio, video, and text chat streams are protected by industry-standard AES-256 end-to-end encryption." },
-      { q: "How can I prevent uninvited guests?", a: "Hosts have access to a robust waiting room feature. You can screen participants before admitting them or lock the room once everyone has arrived." },
-      { q: "Are meeting recordings secure?", a: "Cloud recordings are stored in encrypted vaults. Only the host can access, download, or share the recording links." }
-    ]
-  },
-  {
-    category: "Collaboration Tools",
-    icon: <Users size={20} className="text-[#1E2761]" />,
-    questions: [
-      { q: "Can I share my screen?", a: "Yes, you can share your entire desktop, specific application windows, or single browser tabs with zero latency." },
-      { q: "Is there a whiteboard feature?", a: "We are actively developing a collaborative whiteboard feature that will be rolled out to all users in the next major update." },
-      { q: "Can I share files in the chat?", a: "Currently, you can share links to files in the real-time chat. Direct file uploading is available on Pro and Enterprise tiers." }
-    ]
-  },
-  {
-    category: "Technical Support",
-    icon: <Wrench size={20} className="text-[#FF5A36]" />,
-    questions: [
-      { q: "What browsers are supported?", a: "CoVideo works flawlessly on all modern browsers including Chrome, Edge, Safari, and Firefox. No plugins required." },
-      { q: "Why is my camera not working?", a: "Ensure that your browser has permission to access your camera and microphone. You can reset these permissions by clicking the lock icon next to the URL bar." },
-      { q: "How do I contact support or report an issue?", a: "Reach out directly to our solutions and support team via the Contact section below, and we'll assist you promptly." }
-    ]
-  }
-];
+const FAQ_CATEGORY_ICONS = {
+  'Pricing & Billing': <DollarSign size={20} className="text-[#FF5A36]" />,
+  'Meetings & Limits': <Video size={20} className="text-[#1E2761]" />,
+  'Security & Privacy': <Shield size={20} className="text-[#FF5A36]" />,
+  'Collaboration Tools': <Users size={20} className="text-[#1E2761]" />,
+  'Technical Support': <Wrench size={20} className="text-[#FF5A36]" />,
+};
+
+const faqData = FAQ_GROUPS.map((group) => ({
+  ...group,
+  icon: FAQ_CATEGORY_ICONS[group.category] || <Video size={20} className="text-[#1E2761]" />,
+}));
 
 export default function Pricing({ onNavigate, initialSection, notify }) {
   const [isAnnual, setIsAnnual] = useState(true);
@@ -232,6 +198,7 @@ export default function Pricing({ onNavigate, initialSection, notify }) {
                <span className={`text-xs sm:text-sm font-bold pl-3 transition-colors ${!isAnnual ? 'text-[#1E2761]' : 'text-slate-500'}`}>Monthly</span>
                <button 
                  onClick={() => setIsAnnual(!isAnnual)}
+                 aria-label="Toggle annual billing"
                  className="w-14 h-7 bg-slate-200 border border-slate-300 rounded-full relative transition-colors focus:outline-none flex items-center px-1 cursor-pointer"
                >
                   <motion.div 
@@ -462,6 +429,7 @@ export default function Pricing({ onNavigate, initialSection, notify }) {
                 <input
                   type="text"
                   placeholder="Search questions..."
+                  aria-label="Search frequently asked questions"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-4 py-2 bg-white border border-[#E4E8EE] rounded-full text-xs sm:text-sm text-[#1E2761] placeholder:text-slate-400 focus:outline-none focus:border-[#FF5A36]"
@@ -490,6 +458,7 @@ export default function Pricing({ onNavigate, initialSection, notify }) {
                         >
                           <button
                             onClick={() => toggleFaqItem(cat.originalCatIdx, qIdx)}
+                            aria-expanded={Boolean(isOpen)}
                             className="w-full flex items-center justify-between p-4 sm:p-5 text-left focus:outline-none group cursor-pointer"
                           >
                             <span className="text-sm sm:text-base font-bold text-[#1E2761] pr-4 group-hover:text-[#FF5A36] transition-colors">

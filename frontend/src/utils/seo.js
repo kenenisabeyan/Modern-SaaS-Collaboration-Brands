@@ -60,6 +60,7 @@ export function syncDocumentSeo({ currentView, currentRoomId }) {
   upsertOembed(canonicalUrl);
 
   upsertMeta('name', 'description', entry.description);
+  if (entry.keywords) upsertMeta('name', 'keywords', entry.keywords);
   upsertMeta('name', 'robots', entry.robots);
 
   upsertMeta('property', 'og:title', entry.title);

@@ -438,12 +438,14 @@ export default function Features({ onNavigate, initialSection }) {
                 <div className="h-48 sm:h-56 md:h-64 bg-[#1E2761] rounded-2xl flex items-center justify-center text-white relative overflow-hidden">
                   <video
                     ref={interactiveVideoRef}
-                    src="/videos/hero-video.mp4"
+                    src="/videos/og-video.mp4"
+                    poster="/og-features.jpg"
                     autoPlay
                     loop
                     muted
                     playsInline
-                    preload="auto"
+                    preload="metadata"
+                    aria-label="CoVideo live masterclass stage demonstration"
                     className="w-full h-full object-cover border-0 outline-none block pointer-events-none"
                   />
                 </div>

@@ -6,6 +6,22 @@ Disallow: /settings
 Disallow: /auth
 Disallow: /api/
 
+# Search Engine & AI Search Crawlers
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
 # Social & Open Graph Preview Crawlers (including shared /meeting/ invite links)
 User-agent: facebookexternalhit
 Allow: /
