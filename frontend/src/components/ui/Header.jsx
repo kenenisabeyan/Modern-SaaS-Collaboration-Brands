@@ -6,6 +6,7 @@ import {
   Search, Bell, Camera,
   Link as LinkIcon, Radio, Layers, Activity, HelpCircle
 } from 'lucide-react';
+import { pathForView } from '../../routeUtils.js';
 
 export default function Header({ currentView, onNavigate, isAuthenticated, handleAuthAction }) {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -185,6 +186,13 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
     }
   };
 
+  const handleAnchorNav = (e, view, fallbackFn) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    if (fallbackFn) fallbackFn();
+    else handleNavClick(view);
+  };
+
   // Filtered search results
   const filteredSearchItems = searchItems.map(cat => ({
     category: cat.category,
@@ -293,8 +301,9 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
             
             {/* LEFT: Circular Brand Logo Badge & Name */}
             <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-              <div 
-                onClick={() => handleNavClick('dashboard')}
+              <a
+                href={pathForView('dashboard')}
+                onClick={(e) => handleAnchorNav(e, 'dashboard')}
                 className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer select-none group"
                 title="Return to Home"
               >
@@ -307,7 +316,7 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
                 <span className="font-black text-sm sm:text-base lg:text-lg tracking-wider text-[#1E2761] uppercase hidden xs:inline-block">
                   COVIDEO
                 </span>
-              </div>
+              </a>
             </div>
 
             {/* CENTER-LEFT: Pill Search Bar */}
@@ -655,8 +664,9 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
           <div className="w-full max-w-[1800px] h-full mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 flex items-center justify-between">
             
             {/* Logo on Left (Navigates to Home) */}
-            <div 
-              onClick={() => handleNavClick('dashboard')}
+            <a
+              href={pathForView('dashboard')}
+              onClick={(e) => handleAnchorNav(e, 'dashboard')}
               className="flex items-center space-x-3 cursor-pointer select-none group"
               title="Return to Home"
             >
@@ -669,12 +679,13 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
               <span className="font-extrabold text-base sm:text-lg tracking-wider text-[#1E2761] uppercase">
                 COVIDEO
               </span>
-            </div>
+            </a>
 
             {/* Center Navigation Links (Revealed smoothly when scrolling) */}
             <AnimatePresence>
               {isScrolled && (
                 <motion.nav 
+                  aria-label="Primary navigation"
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
@@ -686,9 +697,10 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
                       ? (currentView === 'dashboard' || currentView === 'user-dashboard')
                       : currentView === item.view;
                     return (
-                      <button
+                      <a
                         key={item.id}
-                        onClick={() => handleMenuItemClick(item)}
+                        href={pathForView(item.view || 'dashboard')}
+                        onClick={(e) => handleAnchorNav(e, item.view || 'dashboard', () => handleMenuItemClick(item))}
                         className={`text-xs xl:text-sm font-semibold transition-colors cursor-pointer select-none bg-transparent border-0 px-3 py-1 rounded-full ${
                           isActive
                             ? 'text-[#FF5A36] font-bold bg-[#FF5A36]/10'
@@ -696,7 +708,7 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
                         }`}
                       >
                         {item.label}
-                      </button>
+                      </a>
                     );
                   })}
                 </motion.nav>
@@ -720,22 +732,24 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
 
               {/* Solid Electric Coral Sign In / Dashboard Button */}
               {isAuthenticated ? (
-                <button 
-                  onClick={() => handleNavClick('user-dashboard')}
+                <a
+                  href={pathForView('user-dashboard')}
+                  onClick={(e) => handleAnchorNav(e, 'user-dashboard')}
                   className="bg-[#1E2761] hover:bg-[#151A44] text-white px-4 py-2 rounded-lg font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center space-x-1.5"
                 >
                   <div className="w-4 h-4 rounded-full bg-white/20 text-white flex items-center justify-center text-[10px] font-bold">
                     {userInitial}
                   </div>
                   <span>Dashboard</span>
-                </button>
+                </a>
               ) : (
-                <button
-                  onClick={() => handleNavClick('auth')}
+                <a
+                  href={pathForView('auth')}
+                  onClick={(e) => handleAnchorNav(e, 'auth')}
                   className="bg-[#FF5A36] hover:bg-[#E04826] text-white px-4 sm:px-5 py-2 rounded-lg font-bold text-xs sm:text-sm shadow-md shadow-[#FF5A36]/20 transition-all cursor-pointer flex items-center space-x-1.5"
                 >
                   <span>Sign In</span>
-                </button>
+                </a>
               )}
 
             </div>
@@ -797,8 +811,9 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
             >
               {/* Drawer Header */}
               <div className="p-6 sm:p-8 flex items-center justify-between border-b border-white/10">
-                <div 
-                  onClick={() => handleNavClick('dashboard')}
+                <a
+                  href={pathForView('dashboard')}
+                  onClick={(e) => handleAnchorNav(e, 'dashboard')}
                   className="flex items-center space-x-2.5 cursor-pointer select-none group"
                   title="Return to Home"
                 >
@@ -809,7 +824,7 @@ export default function Header({ currentView, onNavigate, isAuthenticated, handl
                     <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#FF5A36] border-2 border-[#1E2761] rounded-full"></span>
                   </div>
                   <span className="text-sm font-bold tracking-wider uppercase text-white group-hover:text-[#FF5A36] transition-colors">COVIDEO</span>
-                </div>
+                </a>
                 
                 {/* Close Button X */}
                 <button 

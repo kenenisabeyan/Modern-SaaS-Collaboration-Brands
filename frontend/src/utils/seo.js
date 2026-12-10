@@ -1,4 +1,4 @@
-import { BASE_URL, VIEW_SEO, buildRoomSeo, buildStructuredData } from './seoConfig.js';
+import { BASE_URL, VIEW_SEO, buildOembedUrl, buildRoomSeo, buildStructuredData } from './seoConfig.js';
 
 function upsertMeta(attrName, attrValue, content) {
   if (typeof document === 'undefined' || !content) return;
@@ -20,6 +20,19 @@ function upsertCanonical(href) {
     document.head.appendChild(link);
   }
   link.setAttribute('href', href);
+}
+
+function upsertOembed(canonicalUrl) {
+  if (typeof document === 'undefined' || !canonicalUrl) return;
+  let link = document.head.querySelector('link[rel="alternate"][type="application/json+oembed"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('type', 'application/json+oembed');
+    link.setAttribute('title', 'CoVideo oEmbed Profile');
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', buildOembedUrl(canonicalUrl));
 }
 
 function upsertJsonLd(data) {
@@ -44,6 +57,7 @@ export function syncDocumentSeo({ currentView, currentRoomId }) {
 
   document.title = entry.title;
   upsertCanonical(canonicalUrl);
+  upsertOembed(canonicalUrl);
 
   upsertMeta('name', 'description', entry.description);
   upsertMeta('name', 'robots', entry.robots);

@@ -1,6 +1,8 @@
 export const BASE_URL = 'https://covideo.vercel.app';
 export const SITE_NAME = 'CoVideo';
 export const OG_IMAGE_URL = `${BASE_URL}/og-image.jpg`;
+export const OG_FEATURES_IMAGE_URL = `${BASE_URL}/og-features.jpg`;
+export const OG_PRICING_IMAGE_URL = `${BASE_URL}/og-pricing.jpg`;
 export const OG_MEETING_IMAGE_URL = `${BASE_URL}/og-meeting.jpg`;
 export const OG_VIDEO_URL = `${BASE_URL}/videos/og-video.mp4`;
 
@@ -24,7 +26,7 @@ export const VIEW_SEO = {
       'Explore CoVideo WebRTC HD video rooms, real-time collaborative canvas, low-latency screen sharing, DTLS-SRTP encryption, and instant invite links.',
     path: '/features',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
-    ogImage: OG_IMAGE_URL,
+    ogImage: OG_FEATURES_IMAGE_URL,
     ogImageAlt: 'CoVideo platform features for live masterclasses and team video meetings',
     indexable: true,
     priority: '0.9',
@@ -36,7 +38,7 @@ export const VIEW_SEO = {
       'Create an account, generate an instant encrypted meeting room, share your invite link, and collaborate live in 1080p right in your browser.',
     path: '/how-it-works',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
-    ogImage: OG_IMAGE_URL,
+    ogImage: OG_FEATURES_IMAGE_URL,
     ogImageAlt: 'How CoVideo works in four simple browser-native steps',
     indexable: true,
     priority: '0.8',
@@ -48,7 +50,7 @@ export const VIEW_SEO = {
       'Compare CoVideo Free ($0 forever up to 10 participants), Pro ($24/mo billed annually), and Enterprise plans with AES-256 encryption and live analytics.',
     path: '/pricing',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
-    ogImage: OG_IMAGE_URL,
+    ogImage: OG_PRICING_IMAGE_URL,
     ogImageAlt: 'CoVideo transparent pricing plans for educators, creators, and teams',
     indexable: true,
     priority: '0.9',
@@ -60,7 +62,7 @@ export const VIEW_SEO = {
       'Answers on CoVideo pricing tiers, room capacity, browser compatibility, screen sharing, recording vaults, and AES-256 end-to-end encryption.',
     path: '/faq',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
-    ogImage: OG_IMAGE_URL,
+    ogImage: OG_PRICING_IMAGE_URL,
     ogImageAlt: 'Frequently asked questions about CoVideo live meetings and security',
     indexable: true,
     priority: '0.8',
@@ -206,6 +208,11 @@ export const HOW_TO_STEPS = [
     text: 'Share your screen, chat with students in real time, and record key insights smoothly.',
   },
 ];
+
+/** Build oEmbed discovery URL for a canonical page URL. */
+export function buildOembedUrl(canonicalUrl) {
+  return `${BASE_URL}/api/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`;
+}
 
 /** Build dynamic SEO metadata for an invite link (/meeting/:roomId). */
 export function buildRoomSeo(roomId) {

@@ -3,9 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BASE_URL,
+  FAQ_ITEMS,
+  HOW_TO_STEPS,
   OG_IMAGE_URL,
   OG_VIDEO_URL,
   VIEW_SEO,
+  buildOembedUrl,
   buildStructuredData,
 } from '../src/utils/seoConfig.js';
 
@@ -36,9 +39,28 @@ function replaceTag(html, regex, replacement) {
   return regex.test(html) ? html.replace(regex, replacement) : html;
 }
 
+function buildNoscriptBlock(viewKey, seo) {
+  const navLinks = Object.values(VIEW_SEO)
+    .filter((v) => v.indexable)
+    .map((v) => `<a href="${escapeAttr(v.path)}">${escapeXml(v.title.split(' — ')[0])}</a>`)
+    .join(' | ');
+
+  let extra = '';
+  if (viewKey === 'features' || viewKey === 'how-it-works') {
+    extra = `<ol>${HOW_TO_STEPS.map((s) => `<li><strong>${escapeXml(s.name)}</strong>: ${escapeXml(s.text)}</li>`).join('')}</ol>`;
+  } else if (viewKey === 'pricing' || viewKey === 'faq') {
+    extra = `<dl>${FAQ_ITEMS.map((f) => `<dt>${escapeXml(f.q)}</dt><dd>${escapeXml(f.a)}</dd>`).join('')}</dl>`;
+  }
+
+  return `<noscript><main style="max-width:760px;margin:40px auto;font-family:sans-serif;color:#1E2761;"><h1>${escapeXml(
+    seo.title
+  )}</h1><p>${escapeXml(seo.description)}</p>${extra}<nav>${navLinks}</nav></main></noscript>`;
+}
+
 function renderRouteHtml(templateHtml, viewKey) {
   const seo = VIEW_SEO[viewKey];
   const canonical = `${BASE_URL}${seo.path}`;
+  const oembedHref = buildOembedUrl(canonical);
   const jsonLd = JSON.stringify(buildStructuredData(viewKey)).replace(/</g, '\\u003c');
 
   let out = templateHtml;
@@ -47,6 +69,13 @@ function renderRouteHtml(templateHtml, viewKey) {
     out,
     /<link\s+rel="canonical"[^>]*>/i,
     `<link rel="canonical" href="${escapeAttr(canonical)}" />`
+  );
+  out = replaceTag(
+    out,
+    /<link[^>]*type="application\/json\+oembed"[^>]*>/i,
+    `<link rel="alternate" type="application/json+oembed" title="CoVideo oEmbed Profile" href="${escapeAttr(
+      oembedHref
+    )}" />`
   );
   out = replaceTag(
     out,
@@ -90,6 +119,9 @@ function renderRouteHtml(templateHtml, viewKey) {
     `<script id="covideo-structured-data" type="application/ld+json">${jsonLd}</script>`
   );
 
+  out = out.replace(/<noscript>[\s\S]*?<\/noscript>/gi, '');
+  out = out.replace('</body>', `    ${buildNoscriptBlock(viewKey, seo)}\n  </body>`);
+
   return out;
 }
 
@@ -99,6 +131,13 @@ function buildSitemapXml() {
 
   const urlNodes = entries.map(([viewKey, cfg]) => {
     const loc = `${BASE_URL}${cfg.path}`;
+    const imageBlock = `
+    <image:image>
+      <image:loc>${escapeXml(cfg.ogImage)}</image:loc>
+      <image:title>${escapeXml(cfg.title)}</image:title>
+      <image:caption>${escapeXml(cfg.ogImageAlt)}</image:caption>
+    </image:image>`;
+
     const videoBlock =
       viewKey === 'dashboard'
         ? `
@@ -116,12 +155,13 @@ function buildSitemapXml() {
     <loc>${escapeXml(loc)}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>${cfg.changefreq || 'weekly'}</changefreq>
-    <priority>${cfg.priority || '0.7'}</priority>${videoBlock}
+    <priority>${cfg.priority || '0.7'}</priority>${imageBlock}${videoBlock}
   </url>`;
   });
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
         xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
 ${urlNodes.join('\n')}
 </urlset>
@@ -135,7 +175,7 @@ if (!fs.existsSync(rootIndexPath)) {
 
 const templateHtml = fs.readFileSync(rootIndexPath, 'utf8');
 
-// Update root '/' index.html with full @graph schema and write per-route static HTML snapshots
+// Write flat <slug>.html snapshots matching Vercel cleanUrls:true + trailingSlash:false (zero 308 redirect chain)
 const staticRoutes = ['dashboard', 'features', 'how-it-works', 'pricing', 'faq', 'about', 'contact', 'auth'];
 for (const viewKey of staticRoutes) {
   const seo = VIEW_SEO[viewKey];
@@ -143,9 +183,12 @@ for (const viewKey of staticRoutes) {
   if (seo.path === '/') {
     fs.writeFileSync(rootIndexPath, html, 'utf8');
   } else {
-    const slugDir = path.join(distDir, seo.path.replace(/^\/+/, ''));
-    fs.mkdirSync(slugDir, { recursive: true });
-    fs.writeFileSync(path.join(slugDir, 'index.html'), html, 'utf8');
+    const slug = seo.path.replace(/^\/+/, '');
+    const legacyDir = path.join(distDir, slug);
+    if (fs.existsSync(legacyDir) && fs.statSync(legacyDir).isDirectory()) {
+      fs.rmSync(legacyDir, { recursive: true, force: true });
+    }
+    fs.writeFileSync(path.join(distDir, `${slug}.html`), html, 'utf8');
   }
 }
 
@@ -154,5 +197,5 @@ fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf8');
 fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), sitemapXml, 'utf8');
 
 console.log(
-  `[generate-seo-routes] Generated ${staticRoutes.length} SEO route HTML files and sitemap.xml.`
+  `[generate-seo-routes] Generated ${staticRoutes.length} flat SEO HTML files and image+video sitemap.xml.`
 );

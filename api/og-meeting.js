@@ -28,6 +28,7 @@ module.exports = function handler(req, res) {
   const hasRoom = Boolean(roomId);
   const safeRoom = escapeHtml(roomId);
   const roomUrl = hasRoom ? `${BASE_URL}/meeting/${encodeURIComponent(roomId)}` : `${BASE_URL}/`;
+  const oembedUrl = `${BASE_URL}/api/oembed?url=${encodeURIComponent(roomUrl)}&format=json`;
 
   const title = hasRoom
     ? `Join Live Room: ${safeRoom} — CoVideo`
@@ -46,6 +47,7 @@ module.exports = function handler(req, res) {
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#1E2761" />
   <link rel="canonical" href="${escapeHtml(roomUrl)}" />
+  <link rel="alternate" type="application/json+oembed" title="${title}" href="${escapeHtml(oembedUrl)}" />
   <link rel="icon" type="image/svg+xml" href="${BASE_URL}/favicon.svg?v=3" />
 
   <meta property="og:type" content="website" />
