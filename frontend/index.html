@@ -2,16 +2,102 @@
 <html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CoVideo — Next-Gen Video Meetings &amp; Masterclasses</title>
+
+    <!-- Primary SEO & Browser Chrome -->
+    <meta
+      name="description"
+      content="Launch instant, encrypted video rooms with ultra-low latency, 1080p clarity, interactive canvas, and real-time chat. Zero downloads. Zero limits."
+    />
+    <meta
+      name="keywords"
+      content="CoVideo, video meetings, live masterclasses, WebRTC video conferencing, interactive whiteboard, encrypted video rooms, virtual seminars"
+    />
+    <meta name="author" content="CoVideo" />
+    <meta name="application-name" content="CoVideo" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="theme-color" content="#1E2761" />
+    <meta name="msapplication-TileColor" content="#1E2761" />
+    <link rel="canonical" href="https://covideo.vercel.app/" />
+
+    <!-- Favicons & Web App Manifest -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=3" />
     <link rel="shortcut icon" href="/favicon.ico?v=3" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoVideo — Host Engaging Masterclasses</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph / Facebook / LinkedIn / WhatsApp / Slack / Discord / Telegram -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CoVideo" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://covideo.vercel.app/" />
+    <meta property="og:title" content="CoVideo — Next-Gen Video Meetings &amp; Masterclasses" />
+    <meta
+      property="og:description"
+      content="Launch instant, encrypted video rooms with ultra-low latency, 1080p clarity, interactive canvas, and real-time chat. Zero downloads. Zero limits."
+    />
+    <meta property="og:image" content="https://covideo.vercel.app/og-image.jpg" />
+    <meta property="og:image:secure_url" content="https://covideo.vercel.app/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="CoVideo live masterclass stage preview showing encrypted HD video conferencing, interactive dashboard, participant grid, and live reactions"
+    />
+
+    <!-- Open Graph Video Preview (Faststart H.264 720p derived from Hero Section Video) -->
+    <meta property="og:video" content="https://covideo.vercel.app/videos/og-video.mp4" />
+    <meta property="og:video:url" content="https://covideo.vercel.app/videos/og-video.mp4" />
+    <meta property="og:video:secure_url" content="https://covideo.vercel.app/videos/og-video.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1280" />
+    <meta property="og:video:height" content="720" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://covideo.vercel.app/" />
+    <meta name="twitter:title" content="CoVideo — Next-Gen Video Meetings &amp; Masterclasses" />
+    <meta
+      name="twitter:description"
+      content="Launch instant, encrypted video rooms with ultra-low latency, 1080p clarity, interactive canvas, and real-time chat. Zero downloads. Zero limits."
+    />
+    <meta name="twitter:image" content="https://covideo.vercel.app/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="CoVideo live masterclass and video conferencing platform preview"
+    />
+
+    <!-- Structured Data (Schema.org SoftwareApplication + Hero Preview VideoObject) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "CoVideo",
+        "applicationCategory": "CommunicationApplication",
+        "operatingSystem": "Web",
+        "url": "https://covideo.vercel.app/",
+        "image": "https://covideo.vercel.app/og-image.jpg",
+        "description": "Browser-native encrypted video meetings, interactive masterclasses, real-time collaborative whiteboard, and live chat with zero downloads.",
+        "subjectOf": {
+          "@type": "VideoObject",
+          "name": "CoVideo Live Masterclasses & Video Meetings Walkthrough",
+          "description": "Preview of CoVideo multi-participant HD video conferencing, live analytics presentation mode, interactive whiteboard, and real-time reactions.",
+          "thumbnailUrl": "https://covideo.vercel.app/og-image.jpg",
+          "contentUrl": "https://covideo.vercel.app/videos/og-video.mp4",
+          "uploadDate": "2026-12-10T00:00:00Z",
+          "duration": "PT9.5S"
+        }
+      }
+    </script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
   </head>
   <body class="text-[#1E2761] antialiased font-sans selection:bg-[#FF5A36] selection:text-white">
     <div id="root"></div>

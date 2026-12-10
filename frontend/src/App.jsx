@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import Dashboard from './components/Dashboard';
 import { roomIdFromPathname } from './routeUtils.js';
+import { syncDocumentSeo } from './utils/seo.js';
 import { AnimatePresence } from 'framer-motion';
 import PageTransition from './components/ui/PageTransition';
 import ParticleBackground from './components/ui/ParticleBackground';
@@ -72,6 +73,10 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [currentView]);
+
+  useEffect(() => {
+    syncDocumentSeo({ currentView, currentRoomId });
+  }, [currentView, currentRoomId]);
 
   useEffect(() => {
     const syncAuth = () => setIsAuthenticated(Boolean(localStorage.getItem('token')));
