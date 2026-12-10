@@ -1,8 +1,16 @@
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /settings
+Disallow: /auth
+Disallow: /api/
 
-# Social & Open Graph Preview Crawlers
+# Social & Open Graph Preview Crawlers (including shared /meeting/ invite links)
 User-agent: facebookexternalhit
+Allow: /
+
+User-agent: Facebot
 Allow: /
 
 User-agent: Twitterbot
@@ -22,3 +30,8 @@ Allow: /
 
 User-agent: TelegramBot
 Allow: /
+
+User-agent: Applebot
+Allow: /
+
+Sitemap: https://covideo.vercel.app/sitemap.xml

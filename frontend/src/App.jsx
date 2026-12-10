@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import Dashboard from './components/Dashboard';
-import { roomIdFromPathname } from './routeUtils.js';
+import { roomIdFromPathname, viewFromPathname, pathForView } from './routeUtils.js';
 import { syncDocumentSeo } from './utils/seo.js';
 import { AnimatePresence } from 'framer-motion';
 import PageTransition from './components/ui/PageTransition';
@@ -56,9 +56,17 @@ function readRouteSnapshot() {
     };
   }
 
+  const parsedView = viewFromPathname(window.location.pathname);
+  if (['user-dashboard', 'profile', 'settings'].includes(parsedView) && !authed) {
+    return {
+      currentRoomId: '',
+      currentView: 'auth',
+    };
+  }
+
   return {
     currentRoomId: '',
-    currentView: 'dashboard', // Always show dashboard as landing page
+    currentView: parsedView,
   };
 }
 
@@ -97,8 +105,20 @@ function App() {
     }
   };
 
-  const setCurrentView = (currentView) => {
-    setRouteState((prev) => ({ ...prev, currentView }));
+  const setCurrentView = (nextView) => {
+    const authed = Boolean(localStorage.getItem('token'));
+    const resolvedView =
+      ['user-dashboard', 'profile', 'settings'].includes(nextView) && !authed ? 'auth' : nextView;
+    setRouteState((prev) => ({
+      currentRoomId: resolvedView === 'auth' ? prev.currentRoomId : '',
+      currentView: resolvedView,
+    }));
+    if (typeof window !== 'undefined') {
+      const targetPath = pathForView(resolvedView);
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
     window.scrollTo(0, 0);
   };
 
@@ -137,6 +157,12 @@ function App() {
         ? targetView 
         : 'user-dashboard';
       setRouteState({ currentRoomId: '', currentView: nextView });
+      if (typeof window !== 'undefined') {
+        const targetPath = pathForView(nextView);
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState({}, '', targetPath);
+        }
+      }
     }
   };
 

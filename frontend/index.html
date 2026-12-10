@@ -19,6 +19,8 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="theme-color" content="#1E2761" />
     <meta name="msapplication-TileColor" content="#1E2761" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="format-detection" content="telephone=no" />
     <link rel="canonical" href="https://covideo.vercel.app/" />
 
     <!-- Favicons & Web App Manifest -->
@@ -56,6 +58,7 @@
     <meta property="og:video:type" content="video/mp4" />
     <meta property="og:video:width" content="1280" />
     <meta property="og:video:height" content="720" />
+    <meta property="og:video:alt" content="CoVideo live masterclass and video conferencing preview" />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -71,26 +74,49 @@
       content="CoVideo live masterclass and video conferencing platform preview"
     />
 
-    <!-- Structured Data (Schema.org SoftwareApplication + Hero Preview VideoObject) -->
-    <script type="application/ld+json">
+    <!-- Structured Data (Schema.org Organization + WebSite + SoftwareApplication + VideoObject) -->
+    <script id="covideo-structured-data" type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "CoVideo",
-        "applicationCategory": "CommunicationApplication",
-        "operatingSystem": "Web",
-        "url": "https://covideo.vercel.app/",
-        "image": "https://covideo.vercel.app/og-image.jpg",
-        "description": "Browser-native encrypted video meetings, interactive masterclasses, real-time collaborative whiteboard, and live chat with zero downloads.",
-        "subjectOf": {
-          "@type": "VideoObject",
-          "name": "CoVideo Live Masterclasses & Video Meetings Walkthrough",
-          "description": "Preview of CoVideo multi-participant HD video conferencing, live analytics presentation mode, interactive whiteboard, and real-time reactions.",
-          "thumbnailUrl": "https://covideo.vercel.app/og-image.jpg",
-          "contentUrl": "https://covideo.vercel.app/videos/og-video.mp4",
-          "uploadDate": "2026-12-10T00:00:00Z",
-          "duration": "PT9.5S"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://covideo.vercel.app/#organization",
+            "name": "CoVideo",
+            "url": "https://covideo.vercel.app/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://covideo.vercel.app/favicon.png?v=3"
+            },
+            "email": "solutions@covideo.com"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://covideo.vercel.app/#website",
+            "name": "CoVideo",
+            "url": "https://covideo.vercel.app/",
+            "publisher": { "@id": "https://covideo.vercel.app/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://covideo.vercel.app/#app",
+            "name": "CoVideo",
+            "applicationCategory": "CommunicationApplication",
+            "operatingSystem": "Web",
+            "url": "https://covideo.vercel.app/",
+            "image": "https://covideo.vercel.app/og-image.jpg",
+            "description": "Browser-native encrypted video meetings, interactive masterclasses, real-time collaborative whiteboard, and live chat with zero downloads.",
+            "subjectOf": {
+              "@type": "VideoObject",
+              "name": "CoVideo Live Masterclasses & Video Meetings Walkthrough",
+              "description": "Preview of CoVideo multi-participant HD video conferencing, live analytics presentation mode, interactive whiteboard, and real-time reactions.",
+              "thumbnailUrl": "https://covideo.vercel.app/og-image.jpg",
+              "contentUrl": "https://covideo.vercel.app/videos/og-video.mp4",
+              "uploadDate": "2026-12-10T00:00:00Z",
+              "duration": "PT9.5S"
+            }
+          }
+        ]
       }
     </script>
 

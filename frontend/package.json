@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/copy-spa-404.mjs",
+    "build": "vite build && node scripts/copy-spa-404.mjs && node scripts/generate-seo-routes.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },
