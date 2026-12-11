@@ -49,6 +49,10 @@ const User = sequelize.define(
       type: DataTypes.STRING,
       allowNull: true,
     },
+    bio: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
     plan: {
       type: DataTypes.STRING,
       allowNull: true,

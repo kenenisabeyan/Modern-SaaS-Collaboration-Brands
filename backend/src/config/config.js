@@ -51,6 +51,34 @@ function parseCorsOrigins() {
   };
 }
 
+const DEFAULT_STUN_URLS = [
+  'stun:stun.l.google.com:19302',
+  'stun:stun1.l.google.com:19302',
+  'stun:stun2.l.google.com:19302',
+];
+
+function splitCsv(value) {
+  return String(value || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseIceServers() {
+  const stunUrls = splitCsv(process.env.STUN_URLS);
+  const servers = [{ urls: stunUrls.length > 0 ? stunUrls : DEFAULT_STUN_URLS }];
+
+  const turnUrls = splitCsv(process.env.TURN_URLS);
+  if (turnUrls.length > 0) {
+    const turnEntry = { urls: turnUrls };
+    if (process.env.TURN_USERNAME) turnEntry.username = process.env.TURN_USERNAME;
+    if (process.env.TURN_CREDENTIAL) turnEntry.credential = process.env.TURN_CREDENTIAL;
+    servers.push(turnEntry);
+  }
+
+  return servers;
+}
+
 const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '5000', 10),
@@ -65,6 +93,13 @@ const config = {
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     callbackUrl: '/api/auth/google/callback',
+  },
+  rtc: {
+    iceServers: parseIceServers(),
+  },
+  security: {
+    authRateLimitWindowMs: parseInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000), 10),
+    authRateLimitMax: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '25', 10),
   },
   cors: {
     origin: parseCorsOrigins(),

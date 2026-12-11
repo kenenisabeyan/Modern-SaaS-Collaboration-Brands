@@ -6,20 +6,25 @@ import api from '../services/api.js';
 
 function readCachedProfile() {
   const fallbackUsername = localStorage.getItem('username') || 'User';
+  const fallbackBio =
+    localStorage.getItem('user_bio') ||
+    'Passionate about real-time collaboration and online masterclasses.';
   const rawUser = localStorage.getItem('user');
   if (!rawUser) {
-    return { username: fallbackUsername, email: '', createdAt: null, plan: 'Free' };
+    return { username: fallbackUsername, email: '', bio: fallbackBio, avatar: null, createdAt: null, plan: 'Free' };
   }
   try {
     const parsed = JSON.parse(rawUser);
     return {
       username: parsed.username || fallbackUsername,
       email: parsed.email || '',
+      bio: parsed.bio || fallbackBio,
+      avatar: parsed.avatar || null,
       createdAt: parsed.createdAt || null,
       plan: parsed.plan || 'Free',
     };
   } catch {
-    return { username: fallbackUsername, email: '', createdAt: null, plan: 'Free' };
+    return { username: fallbackUsername, email: '', bio: fallbackBio, avatar: null, createdAt: null, plan: 'Free' };
   }
 }
 
@@ -27,13 +32,14 @@ export default function UserProfile({ onNavigate, notify }) {
   const [cached] = useState(readCachedProfile);
   const [username, setUsername] = useState(cached.username);
   const [email, setEmail] = useState(cached.email);
-  const [bio, setBio] = useState(() => localStorage.getItem('user_bio') || 'Passionate about real-time collaboration and online masterclasses.');
+  const [bio, setBio] = useState(cached.bio);
+  const [avatar, setAvatar] = useState(cached.avatar);
   const [createdAt, setCreatedAt] = useState(cached.createdAt);
   const [plan, setPlan] = useState(cached.plan);
   const [roomCount, setRoomCount] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [editUsername, setEditUsername] = useState(cached.username);
-  const [editBio, setEditBio] = useState(bio);
+  const [editBio, setEditBio] = useState(cached.bio);
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -47,6 +53,14 @@ export default function UserProfile({ onNavigate, notify }) {
             setUsername(res.data.username);
             setEditUsername(res.data.username);
             localStorage.setItem('username', res.data.username);
+          }
+          if (typeof res.data.bio === 'string' && res.data.bio.trim().length > 0) {
+            setBio(res.data.bio);
+            setEditBio(res.data.bio);
+            localStorage.setItem('user_bio', res.data.bio);
+          }
+          if (res.data.avatar !== undefined) {
+            setAvatar(res.data.avatar || null);
           }
           if (res.data.plan) setPlan(res.data.plan);
           if (res.data.createdAt) setCreatedAt(res.data.createdAt);
@@ -69,34 +83,48 @@ export default function UserProfile({ onNavigate, notify }) {
       return;
     }
 
+    const trimmedBio = editBio.trim();
     setIsSaving(true);
     try {
       const token = localStorage.getItem('token');
-      if (token && trimmed !== username) {
-        const res = await api.updateProfile(token, trimmed);
+      let savedBio = trimmedBio;
+      if (token && (trimmed !== username || trimmedBio !== bio)) {
+        const res = await api.updateProfile(token, trimmed, trimmedBio);
         if (!res.success) {
           notify?.('error', res.message || 'Failed to update profile.');
           return;
         }
         if (res.data?.username) {
           localStorage.setItem('username', res.data.username);
-          const rawUser = localStorage.getItem('user');
-          if (rawUser) {
-            try {
-              const parsed = JSON.parse(rawUser);
-              localStorage.setItem('user', JSON.stringify({ ...parsed, username: res.data.username }));
-            } catch {
-              // ignore cache update error
-            }
+        }
+        if (typeof res.data?.bio === 'string') {
+          savedBio = res.data.bio;
+        }
+        const rawUser = localStorage.getItem('user');
+        if (rawUser) {
+          try {
+            const parsed = JSON.parse(rawUser);
+            localStorage.setItem(
+              'user',
+              JSON.stringify({
+                ...parsed,
+                username: res.data?.username || trimmed,
+                bio: savedBio,
+                avatar: res.data?.avatar ?? avatar,
+              })
+            );
+          } catch {
+            // ignore cache update error
           }
         }
       } else {
         localStorage.setItem('username', trimmed);
       }
 
+      const displayBio = savedBio || 'Passionate about real-time collaboration and online masterclasses.';
       setUsername(trimmed);
-      setBio(editBio);
-      localStorage.setItem('user_bio', editBio);
+      setBio(displayBio);
+      localStorage.setItem('user_bio', savedBio);
       window.dispatchEvent(new CustomEvent('covideo-user-updated', { detail: { username: trimmed } }));
       setIsEditing(false);
       setIsSaved(true);
@@ -158,9 +186,19 @@ export default function UserProfile({ onNavigate, notify }) {
           className="lg:col-span-1"
         >
           <div className="bg-white rounded-3xl p-6 sm:p-8 text-center shadow-none relative border-none outline-none">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-3xl bg-[#1E2761] text-white flex items-center justify-center text-3xl sm:text-4xl font-extrabold mb-4 shadow-none">
-              {username.charAt(0).toUpperCase()}
-            </div>
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={username}
+                onError={() => setAvatar(null)}
+                referrerPolicy="no-referrer"
+                className="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-3xl object-cover mb-4 shadow-none bg-[#1E2761]"
+              />
+            ) : (
+              <div className="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-3xl bg-[#1E2761] text-white flex items-center justify-center text-3xl sm:text-4xl font-extrabold mb-4 shadow-none">
+                {username.charAt(0).toUpperCase()}
+              </div>
+            )}
             <h2 className="text-xl sm:text-2xl font-bold text-[#1E2761] mb-1 truncate">{username}</h2>
             <p className="text-xs sm:text-sm text-slate-500 truncate mb-3">{email || `${username.toLowerCase()}@covideo.com`}</p>
             

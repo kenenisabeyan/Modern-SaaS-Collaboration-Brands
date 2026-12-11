@@ -18,7 +18,7 @@ import {
   playChatChime,
 } from '../utils/preferences.js';
 
-const ICE_SERVERS = [
+const DEFAULT_ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:stun2.l.google.com:19302' },
@@ -68,7 +68,10 @@ function normalizeParticipants(list, selfSocketId) {
     }));
 }
 
-export default function MeetingRoom({ onLeave, roomId, notify }) {
+export default function MeetingRoom({ onLeave, onNavigate, roomId, notify }) {
+  const hasAuthToken = Boolean(localStorage.getItem('token'));
+  const [guestName, setGuestName] = useState(() => localStorage.getItem('username') || '');
+  const [joinConfirmed, setJoinConfirmed] = useState(hasAuthToken);
   const [prefs, setPrefs] = useState(readMeetingPreferences);
   const [isMuted, setIsMuted] = useState(prefs.muteMicDefault);
   const [isVideoOff, setIsVideoOff] = useState(prefs.muteCamDefault);
@@ -96,7 +99,7 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   const [selectedVideoId, setSelectedVideoId] = useState(() => readSavedDevices().videoDeviceId);
   const [mediaError, setMediaError] = useState('');
   const [isInitializing, setIsInitializing] = useState(false);
-  const [isJoining, setIsJoining] = useState(true);
+  const [isJoining, setIsJoining] = useState(hasAuthToken);
 
   const [isWaiting, setIsWaiting] = useState(false);
   const [isHost, setIsHost] = useState(false);
@@ -117,7 +120,18 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   const historyLoadedRef = useRef(false);
   const speakerMonitorsRef = useRef({});
   const reactionTimersRef = useRef([]);
+  const iceServersRef = useRef(DEFAULT_ICE_SERVERS);
+  const guestNameRef = useRef(guestName);
   const hotkeyActionsRef = useRef({});
+
+  const activePinnedId =
+    pinnedTileId === 'local' || participants.some((p) => p.socketId === pinnedTileId)
+      ? pinnedTileId
+      : null;
+
+  useEffect(() => {
+    guestNameRef.current = guestName;
+  }, [guestName]);
 
   useEffect(() => {
     participantsRef.current = participants;
@@ -143,12 +157,12 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   }, []);
 
   useEffect(() => {
-    if (isJoining || isWaiting || joinDenied || roomNotFound) return undefined;
+    if (!joinConfirmed || isJoining || isWaiting || joinDenied || roomNotFound) return undefined;
     const timer = setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [isJoining, isWaiting, joinDenied, roomNotFound]);
+  }, [joinConfirmed, isJoining, isWaiting, joinDenied, roomNotFound]);
 
   useEffect(() => {
     const refreshDevices = async () => {
@@ -209,10 +223,18 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   }, [remoteStreams]);
 
   useEffect(() => {
-    if (!roomId) return undefined;
+    if (!roomId || !joinConfirmed) return undefined;
 
     const socket = getSocket();
     let cancelled = false;
+    const iceConfigPromise = api
+      .getIceServers()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.data?.iceServers) && res.data.iceServers.length > 0) {
+          iceServersRef.current = res.data.iceServers;
+        }
+      })
+      .catch(() => {});
 
     const closePeer = (socketId) => {
       const state = peerConnections.current[socketId];
@@ -274,7 +296,7 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       if (!targetSocketId || targetSocketId === socket.id) return null;
       if (peerConnections.current[targetSocketId]) return peerConnections.current[targetSocketId];
 
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
       const state = {
         pc,
         makingOffer: false,
@@ -480,11 +502,15 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       });
     };
 
-    const requestJoin = () => {
+    const requestJoin = async () => {
       setIsJoining(true);
+      await iceConfigPromise;
+      if (cancelled) return;
+      const storedUsername = localStorage.getItem('username');
+      const displayName = (guestNameRef.current || storedUsername || 'Guest').trim() || 'Guest';
       socket.emit('join-room', {
         roomId,
-        username: localStorage.getItem('username') || 'Guest',
+        username: displayName,
         token: localStorage.getItem('token'),
       });
     };
@@ -807,7 +833,7 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
       setActiveReactions([]);
       acquireMediaRef.current = null;
     };
-  }, [roomId, notify]);
+  }, [roomId, joinConfirmed, notify]);
 
   useEffect(() => {
     if (isInitializing || mediaError) return;
@@ -1150,6 +1176,91 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
     setWaitingUsers((prev) => prev.filter((user) => user.socketId !== socketId));
   };
 
+  const handleGuestJoinSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = guestName.trim();
+    if (trimmed.length < 2) {
+      notify?.('error', 'Please enter your name (at least 2 characters) to join.');
+      return;
+    }
+    localStorage.setItem('username', trimmed);
+    guestNameRef.current = trimmed;
+    setGuestName(trimmed);
+    setIsJoining(true);
+    setJoinConfirmed(true);
+  };
+
+  if (!joinConfirmed) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-screen bg-[#F5F7FA] text-[#1E2761] relative overflow-hidden font-sans p-4">
+        <div className="absolute bg-[#FF5A36]/5 blur-[140px] w-[600px] h-[600px] rounded-full top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
+        <form
+          onSubmit={handleGuestJoinSubmit}
+          className="text-left space-y-5 z-10 max-w-md w-full mx-auto p-6 sm:p-8 bg-white border border-[#E4E8EE] rounded-3xl shadow-xl"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#1E2761] text-white flex items-center justify-center shrink-0">
+              <Video size={22} className="text-[#FF5A36]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#FF5A36]">CoVideo Waiting Room</p>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E2761] tracking-tight truncate">
+                Join {roomId}
+              </h2>
+            </div>
+          </div>
+
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Enter the display name participants and the host will see before you enter the meeting lobby.
+          </p>
+
+          <div>
+            <label htmlFor="guest-display-name" className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Your Display Name
+            </label>
+            <input
+              id="guest-display-name"
+              type="text"
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              placeholder="e.g. Alex Rivera"
+              maxLength={60}
+              required
+              autoFocus
+              className="w-full bg-[#F5F7FA] border border-[#E4E8EE] rounded-2xl px-4 py-3 text-sm font-medium text-[#1E2761] focus:bg-white focus:border-[#1E2761] focus:outline-none transition-colors"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-3.5 px-5 rounded-2xl font-bold text-sm text-white bg-[#FF5A36] hover:bg-[#E04826] transition-colors cursor-pointer"
+          >
+            Request to Join
+          </button>
+
+          <div className="flex items-center justify-between pt-1 text-xs font-semibold">
+            {onNavigate ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('auth')}
+                className="text-[#1E2761] hover:text-[#FF5A36] transition-colors cursor-pointer"
+              >
+                Sign In as Host
+              </button>
+            ) : <span />}
+            <button
+              type="button"
+              onClick={onLeave}
+              className="text-slate-500 hover:text-[#1E2761] transition-colors cursor-pointer"
+            >
+              Return to Home
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   if (joinDenied) {
     return (
       <div className="flex-1 flex items-center justify-center h-screen bg-[#F5F7FA] text-[#1E2761] relative overflow-hidden font-sans p-4">
@@ -1232,10 +1343,6 @@ export default function MeetingRoom({ onLeave, roomId, notify }) {
   }
 
   const allParticipantsCount = participants.length + 1;
-  const activePinnedId =
-    pinnedTileId === 'local' || participants.some((p) => p.socketId === pinnedTileId)
-      ? pinnedTileId
-      : null;
 
   const isRightDrawerOpen = isChatOpen || isParticipantsOpen;
 

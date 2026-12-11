@@ -48,6 +48,7 @@ export const createRoomSchema = Joi.object({
 
 export const updateProfileSchema = Joi.object({
   username: Joi.string().trim().min(3).max(50).required(),
+  bio: Joi.string().trim().max(500).allow('').optional(),
 });
 
 export const upgradePlanSchema = Joi.object({

@@ -15,6 +15,19 @@ export const normalizeRoomId = (roomId) => {
   return roomId.trim().toLowerCase();
 };
 
+/**
+ * Derive room participant capacity from host subscription plan.
+ * @param {string|null|undefined} plan
+ * @returns {number}
+ */
+export const planMaxParticipants = (plan) => {
+  const normalized = String(plan || '').trim().toLowerCase();
+  if (normalized === 'enterprise') return 1000;
+  if (normalized === 'pro') return 100;
+  if (normalized === 'free') return 10;
+  return 50;
+};
+
 const generateMeetingRoomId = () => `${randomSegment(3)}-${randomSegment(4)}-${randomSegment(3)}`;
 
 const generateUniqueRoomId = async () => {
@@ -58,6 +71,7 @@ export const createRoom = async (req, res, next) => {
           roomId: existingRoom.roomId,
           title: existingRoom.title || null,
           createdBy: existingRoom.createdBy,
+          maxParticipants: existingRoom.maxParticipants,
           isHost: true,
           created: false,
           createdAt: existingRoom.createdAt,
@@ -69,6 +83,7 @@ export const createRoom = async (req, res, next) => {
       roomId: finalRoomId,
       title: requestedTitle || null,
       createdBy: req.user.id,
+      maxParticipants: planMaxParticipants(req.user.plan),
     });
 
     res.status(201).json({
@@ -79,6 +94,7 @@ export const createRoom = async (req, res, next) => {
         roomId: room.roomId,
         title: room.title || null,
         createdBy: room.createdBy,
+        maxParticipants: room.maxParticipants,
         isHost: true,
         created: true,
         createdAt: room.createdAt,
@@ -120,6 +136,7 @@ export const getRoom = async (req, res, next) => {
         creator: room.creator,
         isHost: room.createdBy === req.user.id,
         isActive: room.isActive,
+        maxParticipants: room.maxParticipants,
         createdAt: room.createdAt,
       },
     });
@@ -173,6 +190,7 @@ export const joinRoom = async (req, res, next) => {
           createdBy: room.createdBy,
           creator: room.creator,
           isHost: room.createdBy === req.user.id,
+          maxParticipants: room.maxParticipants,
           createdAt: room.createdAt,
         },
         messages: messages.map((msg) => ({

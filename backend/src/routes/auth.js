@@ -5,18 +5,27 @@ import config from '../config/config.js';
 import { getPublicAppOrigin } from '../utils/publicUrl.js';
 import { register, login, getMe, changePassword, updateProfile, upgradePlan } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 import { validate, registerSchema, loginSchema, updateProfileSchema, upgradePlanSchema } from '../middleware/validation.js';
 
 const router = express.Router();
 
+const authRateLimiter = createRateLimiter({
+  windowMs: config.security.authRateLimitWindowMs,
+  max: config.security.authRateLimitMax,
+  keyPrefix: 'auth',
+  skip: () => config.nodeEnv === 'test',
+  message: 'Too many authentication attempts. Please wait a moment and try again.',
+});
+
 const ROOM_PATH = /^\/(?:room|meeting)\/[a-zA-Z0-9\-]+\/?$/;
 
-router.post('/register', validate(registerSchema), register);
-router.post('/login', validate(loginSchema), login);
+router.post('/register', authRateLimiter, validate(registerSchema), register);
+router.post('/login', authRateLimiter, validate(loginSchema), login);
 router.get('/me', authenticate, getMe);
 router.patch('/me', authenticate, validate(updateProfileSchema), updateProfile);
 router.patch('/plan', authenticate, validate(upgradePlanSchema), upgradePlan);
-router.post('/change-password', authenticate, changePassword);
+router.post('/change-password', authRateLimiter, authenticate, changePassword);
 
 // Google OAuth — store invite path so callback can return to /room/:id instead of /
 router.get('/google', (req, res, next) => {

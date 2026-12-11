@@ -120,7 +120,8 @@ export default function Dashboard({ onNavigate, onJoinRoom, notify }) {
     try {
       const token = localStorage.getItem('token');
       if (!token) {
-        onNavigate('auth');
+        notify?.('success', 'Opening meeting lobby...');
+        onJoinRoom(id);
         return;
       }
 

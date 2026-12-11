@@ -52,7 +52,7 @@ function readRouteSnapshot() {
   if (roomId) {
     return {
       currentRoomId: roomId,
-      currentView: authed ? 'meeting' : 'auth',
+      currentView: 'meeting',
     };
   }
 
@@ -247,7 +247,9 @@ function App() {
             {currentView === 'pricing' && <Pricing onNavigate={setCurrentView} notify={notify} />}
             {currentView === 'faq' && <Pricing onNavigate={setCurrentView} initialSection="faq" />}
             {currentView === 'contact' && <Pricing onNavigate={setCurrentView} initialSection="contact-solutions" />}
-            {currentView === 'meeting' && <MeetingRoom onLeave={leaveRoom} roomId={currentRoomId} notify={notify} />}
+            {currentView === 'meeting' && (
+              <MeetingRoom onLeave={leaveRoom} onNavigate={setCurrentView} roomId={currentRoomId} notify={notify} />
+            )}
           </Suspense>
         </PageTransition>
       </AnimatePresence>

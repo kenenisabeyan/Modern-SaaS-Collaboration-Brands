@@ -7,6 +7,31 @@ const { Message, User, Room } = models;
 const activeUsers = new Map(); // socketId -> participant
 const roomParticipants = new Map(); // roomId -> Map(socketId -> participant)
 const waitingUsers = new Map(); // roomId -> Map(socketId -> waiting participant)
+const roomMaxParticipants = new Map(); // roomId -> capacity
+
+const DEFAULT_MAX_PARTICIPANTS = 50;
+
+/**
+ * Determine whether another participant may be admitted into a room.
+ * @param {number} activeCount
+ * @param {number} maxParticipants
+ * @returns {boolean}
+ */
+export const canAdmitMore = (activeCount, maxParticipants) => {
+  const cap = Number(maxParticipants) > 0 ? Number(maxParticipants) : DEFAULT_MAX_PARTICIPANTS;
+  return activeCount < cap;
+};
+
+/**
+ * Return real-time telemetry counts from active in-memory socket rooms.
+ * @returns {{ activeRooms: number, activeParticipants: number }}
+ */
+export const getLiveStatsSnapshot = () => ({
+  activeRooms: roomParticipants.size,
+  activeParticipants: activeUsers.size,
+});
+
+const activeCountForRoom = (roomId) => roomParticipants.get(roomId)?.size || 0;
 
 const ALLOWED_REACTIONS = new Set(['👍', '👏', '❤️', '🔥', '🎉', '🙌']);
 
@@ -85,6 +110,10 @@ const deleteRoomMapsIfEmpty = (roomId) => {
   const waiting = waitingUsers.get(roomId);
   if (waiting && waiting.size === 0) {
     waitingUsers.delete(roomId);
+  }
+
+  if (!roomParticipants.has(roomId) && !waitingUsers.has(roomId)) {
+    roomMaxParticipants.delete(roomId);
   }
 };
 
@@ -202,6 +231,10 @@ export const setupSocketHandlers = (io) => {
           return;
         }
 
+        if (Number.isInteger(room.maxParticipants) && room.maxParticipants > 0) {
+          roomMaxParticipants.set(roomId, room.maxParticipants);
+        }
+
         const dbUser = await getAuthenticatedUser(token);
         const userId = dbUser?.id || socket.id;
         const displayName = cleanUsername(username || dbUser?.username);
@@ -276,6 +309,14 @@ export const setupSocketHandlers = (io) => {
         return;
       }
 
+      const maxParticipants = roomMaxParticipants.get(roomId) || DEFAULT_MAX_PARTICIPANTS;
+      if (!canAdmitMore(activeCountForRoom(roomId), maxParticipants)) {
+        socket.emit('admission-error', {
+          message: `Room capacity reached (${maxParticipants} participants max for this plan).`,
+        });
+        return;
+      }
+
       const targetSocket = io.sockets.sockets.get(targetSocketId);
       waitingMap.delete(targetSocketId);
 
@@ -323,7 +364,15 @@ export const setupSocketHandlers = (io) => {
       const waitingMap = waitingUsers.get(roomId);
       if (!waitingMap || waitingMap.size === 0) return;
 
+      const maxParticipants = roomMaxParticipants.get(roomId) || DEFAULT_MAX_PARTICIPANTS;
+      let admittedCount = 0;
+      let hitCapacity = false;
+
       for (const [targetSocketId, waitingUser] of Array.from(waitingMap.entries())) {
+        if (!canAdmitMore(activeCountForRoom(roomId), maxParticipants)) {
+          hitCapacity = true;
+          break;
+        }
         waitingMap.delete(targetSocketId);
         const targetSocket = io.sockets.sockets.get(targetSocketId);
         if (targetSocket) {
@@ -334,7 +383,17 @@ export const setupSocketHandlers = (io) => {
             userInfo: waitingUser,
             isHost: false,
           });
+          admittedCount += 1;
         }
+      }
+
+      if (hitCapacity) {
+        socket.emit('admission-error', {
+          message:
+            admittedCount > 0
+              ? `Admitted ${admittedCount} participant(s); room capacity (${maxParticipants}) reached.`
+              : `Room capacity reached (${maxParticipants} participants max for this plan).`,
+        });
       }
 
       emitWaitingUsersList(io, roomId);

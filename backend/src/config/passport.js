@@ -66,7 +66,10 @@ if (config.google?.clientId && config.google?.clientSecret) {
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
-          const email = profile.emails[0].value;
+          const email = profile.emails?.[0]?.value;
+          if (!email) {
+            return done(new Error('Google account email unavailable'), null);
+          }
           const rawUsername = profile.displayName || email.split('@')[0];
           const googleId = profile.id;
 
@@ -100,7 +103,7 @@ if (config.google?.clientId && config.google?.clientSecret) {
             email,
             googleId,
             avatar,
-            password: Math.random().toString(36).slice(-8), // Random password for OAuth users
+            password: null, // OAuth users have no local password
           });
 
           console.log(`Google OAuth user created: ${username} (${email}) with Google ID: ${googleId}`);

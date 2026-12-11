@@ -133,6 +133,19 @@ export const runStartupMigrations = async (sequelize) => {
         }
       }
     }
+
+    if (!columns.bio && !columns.Bio) {
+      try {
+        await queryInterface.addColumn(tableName, 'bio', {
+          type: DataTypes.TEXT,
+          allowNull: true,
+        });
+      } catch (error) {
+        if (!error.message.includes('duplicate column name')) {
+          throw error;
+        }
+      }
+    }
   }
 
   // Skip Rooms migrations for SQLite to avoid compatibility issues

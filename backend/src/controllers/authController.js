@@ -12,6 +12,21 @@ const formatPlanName = (plan) => {
   return 'Free';
 };
 
+/**
+ * Serialize a User model instance to a consistent public API payload.
+ * @param {object} user
+ * @returns {object}
+ */
+export const toUserPayload = (user) => ({
+  id: user.id,
+  username: user.username,
+  email: user.email,
+  plan: formatPlanName(user.plan),
+  bio: user.bio || '',
+  avatar: user.avatar || null,
+  createdAt: user.createdAt,
+});
+
 export const register = async (req, res, next) => {
   try {
     const { username, email, password } = req.body;
@@ -44,11 +59,7 @@ export const register = async (req, res, next) => {
     res.status(201).json({
       success: true,
       data: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        plan: formatPlanName(user.plan),
-        createdAt: user.createdAt,
+        ...toUserPayload(user),
         token,
       },
     });
@@ -89,12 +100,7 @@ export const login = async (req, res, next) => {
       success: true,
       data: {
         token,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          plan: formatPlanName(user.plan),
-        },
+        user: toUserPayload(user),
       },
     });
   } catch (error) {
@@ -106,14 +112,7 @@ export const getMe = async (req, res, next) => {
   try {
     res.json({
       success: true,
-      data: {
-        id: req.user.id,
-        username: req.user.username,
-        email: req.user.email,
-        plan: formatPlanName(req.user.plan),
-        avatar: req.user.avatar || null,
-        createdAt: req.user.createdAt,
-      },
+      data: toUserPayload(req.user),
     });
   } catch (error) {
     next(error);
@@ -123,11 +122,15 @@ export const getMe = async (req, res, next) => {
 export const updateProfile = async (req, res, next) => {
   try {
     const username = req.body.username.trim();
+    const hasBio = Object.prototype.hasOwnProperty.call(req.body, 'bio');
+    const nextBio = hasBio ? String(req.body.bio ?? '').trim() : undefined;
+
     const user = await User.findByPk(req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    let dirty = false;
     if (username !== user.username) {
       const conflict = await User.findOne({
         where: {
@@ -142,20 +145,22 @@ export const updateProfile = async (req, res, next) => {
         });
       }
       user.username = username;
+      dirty = true;
+    }
+
+    if (hasBio && nextBio !== (user.bio || '')) {
+      user.bio = nextBio || null;
+      dirty = true;
+    }
+
+    if (dirty) {
       await user.save();
     }
 
     res.json({
       success: true,
       message: 'Profile updated successfully',
-      data: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        plan: formatPlanName(user.plan),
-        avatar: user.avatar || null,
-        createdAt: user.createdAt,
-      },
+      data: toUserPayload(user),
     });
   } catch (error) {
     next(error);
@@ -176,13 +181,7 @@ export const upgradePlan = async (req, res, next) => {
     res.json({
       success: true,
       message: `Switched to ${nextPlan} plan`,
-      data: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        plan: nextPlan,
-        createdAt: user.createdAt,
-      },
+      data: toUserPayload(user),
     });
   } catch (error) {
     next(error);

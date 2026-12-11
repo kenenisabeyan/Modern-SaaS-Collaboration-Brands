@@ -67,14 +67,15 @@ export const api = {
     return parseApiResponse(response);
   },
 
-  async updateProfile(token, username) {
+  async updateProfile(token, username, bio = undefined) {
+    const payload = bio === undefined ? { username } : { username, bio };
     const response = await fetch(`${API_BASE_URL}/auth/me`, {
       method: 'PATCH',
       headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ username }),
+      body: JSON.stringify(payload),
     });
     return parseApiResponse(response);
   },
@@ -226,6 +227,28 @@ export const api = {
       },
     });
     return response.json();
+  },
+
+  async getIceServers() {
+    try {
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const response = await fetch(`${API_BASE_URL}/rtc/ice-servers`, {
+        method: 'GET',
+        headers,
+      });
+      return await response.json();
+    } catch {
+      return {
+        success: false,
+        data: {
+          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+        },
+      };
+    }
   },
 
   async getWorkspaceTheme() {
